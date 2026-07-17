@@ -121,6 +121,7 @@
             <div class="text-center mb-5">
                 <h2 class="fw-800 m-0 text-dark">Selamat Datang</h2>
                 <p class="text-secondary small mt-2">Silakan masuk ke akun Agenda Guru Anda</p>
+                <div id="current-date" class="text-muted small mt-1 fw-bold"></div>
             </div>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
@@ -190,6 +191,22 @@
                 icon.classList.add('fa-eye');
             }
         });
+
+        function updateDate() {
+            const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const now = new Date();
+            const dayName = days[now.getDay()];
+            const date = now.getDate();
+            const monthName = months[now.getMonth()];
+            const year = now.getFullYear();
+            
+            const dateElement = document.getElementById('current-date');
+            if (dateElement) {
+                dateElement.textContent = `${dayName}, ${date} ${monthName} ${year}`;
+            }
+        }
+        updateDate();
     </script>
 </body>
 </html>

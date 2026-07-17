@@ -4,6 +4,8 @@
 {% block page_title %}Jadwal Pelajaran Kelas{% endblock %}
 
 {% block content %}
+{% set current_filter = request.args.get('hari') or today|format_day_name %}
+{% set is_today = (current_filter == today|format_day_name) %}
 <style>
     .welcome-card-blue {
         background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
@@ -51,7 +53,7 @@
                         <span class="badge bg-white text-dark rounded-pill px-3 border border-white border-opacity-25 shadow-sm">Ketua Murid</span>
                     </div>
                     <h2 class="fw-800 m-0">Selamat Datang, {{ session.username }}!</h2>
-                    <p class="m-0 opacity-75 mt-1">Hari ini ada {{ today_schedules|length }} mata pelajaran untuk kelas <strong>{{ session.nama_kelas }}</strong>.</p>
+                    <p class="m-0 opacity-75 mt-1">{% if is_today %}Hari ini{% else %}Hari {{ current_filter }}{% endif %} ada {{ today_schedules|length }} mata pelajaran untuk kelas <strong>{{ session.nama_kelas }}</strong>.</p>
                 </div>
                 <div class="col-md-4 text-md-end mt-3 mt-md-0">
                     <div class="d-inline-flex align-items-center bg-white bg-opacity-10 rounded-pill px-4 py-2 border border-white border-opacity-10">
@@ -72,7 +74,7 @@
                 </div>
                 <div class="stat-info">
                     <h3>{{ today_schedules|length }}</h3>
-                    <p>Total Mapel Hari Ini</p>
+                    <p>Total Mapel {% if is_today %}Hari Ini{% else %}Hari {{ current_filter }}{% endif %}</p>
                 </div>
             </div>
         </div>
@@ -96,7 +98,7 @@
                     <h3 class="{{ 'text-success' if is_all_filled else 'text-warning' }} fw-bold">
                         {{ 'Selesai' if is_all_filled else 'Belum Lengkap' }}
                     </h3>
-                    <p class="text-muted m-0">Status Laporan Hari Ini</p>
+                    <p class="text-muted m-0">Status Laporan {% if is_today %}Hari Ini{% else %}Hari {{ current_filter }}{% endif %}</p>
                 </div>
             </div>
         </div>
@@ -109,7 +111,6 @@
                 <div class="fw-bold text-muted small text-uppercase" style="letter-spacing: 0.05em;"><i class="fas fa-filter me-2 text-primary"></i>Filter Hari:</div>
                 <div class="d-flex gap-2 flex-wrap">
                     {% set days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] %}
-                    {% set current_filter = request.args.get('hari') or today|format_day_name %}
                     {% for day in days %}
                     <a href="{{ url_for('dashboard', hari=day) }}" 
                        class="day-btn btn btn-sm rounded-pill px-4 fw-bold {% if current_filter == day %}active{% else %}btn-white text-muted shadow-xs{% endif %}">

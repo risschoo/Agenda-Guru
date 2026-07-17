@@ -7,36 +7,15 @@
 <div class="fade-in">
     <!-- Stats Grid -->
     <div class="row g-4 mb-4">
+        <!-- Row 1 -->
         <div class="col-xl-3 col-md-6">
-            <div class="stat-widget">
+            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#guruModal" id="totalGuruCard">
                 <div class="stat-icon bg-primary bg-opacity-10 text-primary">
                     <i class="fas fa-chalkboard-teacher"></i>
                 </div>
                 <div class="stat-info">
                     <h3>{{ stats.guru }}</h3>
                     <p>Total Guru</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-xl-3 col-md-6">
-            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('students-tab')">
-                <div class="stat-icon bg-danger bg-opacity-10 text-danger">
-                    <i class="fas fa-user-clock"></i>
-                </div>
-                <div class="stat-info">
-                    <h3>{{ stats.absent }}</h3>
-                    <p>Siswa Tidak Hadir</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-xl-3 col-md-6">
-            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('filled-tab')">
-                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
-                    <i class="fas fa-book"></i>
-                </div>
-                <div class="stat-info">
-                    <h3>{{ stats.agenda }}</h3>
-                    <p>Agenda Hari Ini</p>
                 </div>
             </div>
         </div>
@@ -48,6 +27,74 @@
                 <div class="stat-info">
                     <h3>{{ stats.siswa }}</h3>
                     <p>Total Siswa</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('students-tab', 'Detail Siswa Tidak Hadir')">
+                <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="fas fa-user-times"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ detailed_stats.students_absent|length }}</h3>
+                    <p>Siswa Tidak Hadir</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('km-filled-tab', 'Detail Guru Tidak Hadir (Laporan KM)', 'tidak-hadir')">
+                <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="fas fa-user-slash"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ detailed_stats.summary.guru_tidak_hadir_km }}</h3>
+                    <p>Guru Tidak Hadir (KM)</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Row 2 -->
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('filled-tab', 'Detail Guru Sudah Mengisi')">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ detailed_stats.teachers_filled|length }}</h3>
+                    <p>Guru Sudah Mengisi</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('km-filled-tab', 'Detail Kelas Sudah Mengisi')">
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="fas fa-clipboard-check"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ detailed_stats.km_filled|length }}</h3>
+                    <p>Kelas Sudah Mengisi</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('guru-unfilled-tab', 'Detail Guru Belum Mengisi')">
+                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="fas fa-clock"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ detailed_stats.summary.belum_isi_guru }}</h3>
+                    <p>Guru Belum Mengisi</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('km-unfilled-tab', 'Detail Kelas Belum Mengisi')">
+                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="fas fa-hourglass-half"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ detailed_stats.summary.belum_isi_km }}</h3>
+                    <p>Kelas Belum Mengisi</p>
                 </div>
             </div>
         </div>
@@ -140,14 +187,54 @@
 <div class="modal fade" id="detailedStatsModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg rounded-4">
-            <div class="modal-header border-0 p-4">
-                <h5 class="modal-title fw-bold">Detail Status Agenda & Kehadiran Hari Ini</h5>
+            <div class="modal-header border-0 p-4 d-flex justify-content-between align-items-center">
+                <h5 class="modal-title fw-bold" id="detailedModalLabel">Detail Status Agenda & Kehadiran</h5>
+                <div class="d-flex align-items-center gap-3 bg-white px-3 py-2 rounded-pill shadow-sm border">
+                    <label class="small fw-bold text-muted mb-0"><i class="fas fa-calendar-alt me-1 text-primary"></i> Filter:</label>
+                    <input type="date" id="dashboard-date-filter" class="form-control form-control-sm border-0 fw-bold text-primary p-0" style="width: auto; background: transparent;" value="{{ filter_date_str }}">
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-4 pt-0">
-                <ul class="nav nav-pills mb-4 gap-2 bg-light p-2 rounded-4" id="statsTabs" role="tablist">
+                <!-- Modal Summary Cards -->
+                <div class="row g-3 mb-4 d-none" id="modalSummaryRow">
+                    <div class="col-md">
+                        <div class="card bg-light border-0 rounded-4 p-3 text-center h-100">
+                            <h6 class="text-muted mb-2 small">Total Guru</h6>
+                            <h4 class="fw-bold mb-0 text-dark">{{ stats.guru }}</h4>
+                        </div>
+                    </div>
+                    <div class="col-md">
+                        <div class="card bg-danger bg-opacity-10 border-0 rounded-4 p-3 text-center h-100">
+                            <h6 class="text-danger mb-2 small">Siswa Tidak Hadir</h6>
+                            <h4 class="fw-bold mb-0 text-danger">{{ detailed_stats.students_absent|length }}</h4>
+                        </div>
+                    </div>
+                    <div class="col-md">
+                        <div class="card bg-success bg-opacity-10 border-0 rounded-4 p-3 text-center h-100">
+                            <h6 class="text-success mb-2 small">Sudah Isi Agenda</h6>
+                            <h4 class="fw-bold mb-1 text-success">{{ detailed_stats.summary.sudah_isi_guru + detailed_stats.summary.sudah_isi_km }}</h4>
+                            <div class="small text-muted" style="font-size:0.75rem;">Guru: {{ detailed_stats.summary.sudah_isi_guru }} | KM: {{ detailed_stats.summary.sudah_isi_km }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md">
+                        <div class="card bg-warning bg-opacity-10 border-0 rounded-4 p-3 text-center h-100">
+                            <h6 class="text-warning mb-2 small" style="color:#d97706!important;">Belum Isi Agenda</h6>
+                            <h4 class="fw-bold mb-1 text-warning" style="color:#d97706!important;">{{ detailed_stats.summary.belum_isi_guru + detailed_stats.summary.belum_isi_km }}</h4>
+                            <div class="small text-muted" style="font-size:0.75rem;">Guru: {{ detailed_stats.summary.belum_isi_guru }} | KM: {{ detailed_stats.summary.belum_isi_km }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md">
+                        <div class="card bg-dark bg-opacity-10 border-0 rounded-4 p-3 text-center h-100">
+                            <h6 class="text-dark mb-2 small">Guru Tidak Hadir</h6>
+                            <h4 class="fw-bold mb-0 text-dark">{{ detailed_stats.summary.guru_tidak_hadir_km }}</h4>
+                        </div>
+                    </div>
+                </div>
+
+                <ul class="nav nav-pills mb-4 gap-2 bg-light p-2 rounded-4 d-none" id="statsTabs" role="tablist">
                     <li class="nav-item flex-fill" role="presentation">
-                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="students-tab" data-bs-toggle="tab" data-bs-target="#students-pane" type="button" role="tab">
+                        <button class="nav-link rounded-pill w-100 fw-bold py-2 active" id="students-tab" data-bs-toggle="tab" data-bs-target="#students-pane" type="button" role="tab">
                             <i class="fas fa-user-graduate me-2"></i>Siswa Absen ({{ detailed_stats.students_absent|length }})
                         </button>
                     </li>
@@ -157,13 +244,18 @@
                         </button>
                     </li>
                     <li class="nav-item flex-fill" role="presentation">
-                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="unfilled-tab" data-bs-toggle="tab" data-bs-target="#unfilled-pane" type="button" role="tab">
-                            <i class="fas fa-clock me-2"></i>Belum Mengisi ({{ detailed_stats.teachers_not_filled|length }})
+                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="km-filled-tab" data-bs-toggle="tab" data-bs-target="#km-filled-pane" type="button" role="tab">
+                            <i class="fas fa-clipboard-check me-2"></i>Kelas Sudah Mengisi ({{ detailed_stats.km_filled|length }})
                         </button>
                     </li>
                     <li class="nav-item flex-fill" role="presentation">
-                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="absent-tab" data-bs-toggle="tab" data-bs-target="#absent-pane" type="button" role="tab">
-                            <i class="fas fa-user-times me-2"></i>Guru Absen ({{ detailed_stats.teachers_absent|length }})
+                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="guru-unfilled-tab" data-bs-toggle="tab" data-bs-target="#guru-unfilled-pane" type="button" role="tab">
+                            <i class="fas fa-clock me-2"></i>Guru Belum Mengisi ({{ detailed_stats.summary.belum_isi_guru }})
+                        </button>
+                    </li>
+                    <li class="nav-item flex-fill" role="presentation">
+                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="km-unfilled-tab" data-bs-toggle="tab" data-bs-target="#km-unfilled-pane" type="button" role="tab">
+                            <i class="fas fa-hourglass-half me-2"></i>Kelas Belum Mengisi ({{ detailed_stats.summary.belum_isi_km }})
                         </button>
                     </li>
                 </ul>
@@ -179,6 +271,9 @@
                                         <th>Kelas</th>
                                         <th>Mata Pelajaran</th>
                                         <th>Status</th>
+                                        <th>Diinput Oleh</th>
+                                        <th>Waktu Input</th>
+                                        <th>Tanggal</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -192,9 +287,18 @@
                                                 {{ s.status|upper }}
                                             </span>
                                         </td>
+                                        <td>
+                                            {% if s.diinput_oleh == 'Guru' %}
+                                                <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill"><i class="fas fa-chalkboard-teacher me-1"></i>Guru</span>
+                                            {% else %}
+                                                <span class="badge bg-success bg-opacity-10 text-success rounded-pill"><i class="fas fa-user-graduate me-1"></i>KM</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-primary fw-bold">{{ s.waktu_input|format_time if s.waktu_input else '-' }}</td>
+                                        <td class="small">{{ s.tanggal|format_day_name }}, {{ s.tanggal|format_date }}</td>
                                     </tr>
                                     {% else %}
-                                    <tr><td colspan="4" class="text-center py-4 text-muted">Semua siswa hadir hari ini.</td></tr>
+                                    <tr><td colspan="7" class="text-center py-4 text-muted">Semua siswa hadir hari ini.</td></tr>
                                     {% endfor %}
                                 </tbody>
                             </table>
@@ -210,7 +314,9 @@
                                         <th>Nama Guru</th>
                                         <th>Mata Pelajaran</th>
                                         <th>Kelas</th>
-                                        <th>Waktu</th>
+                                        <th>Waktu KBM</th>
+                                        <th>Waktu Input</th>
+                                        <th>Tanggal</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -218,8 +324,10 @@
                                     <tr>
                                         <td class="fw-bold">{{ g.guru }}</td>
                                         <td>{{ g.mapel }}</td>
-                                        <td>{{ g.kelas }}</td>
-                                        <td class="text-primary fw-bold">{{ g.jam_mulai|format_time }} - {{ g.jam_selesai|format_time }}</td>
+                                        <td><span class="badge bg-secondary bg-opacity-10 text-secondary">{{ g.kelas }}</span></td>
+                                        <td class="fw-bold">{{ g.jam_mulai|format_time }} - {{ g.jam_selesai|format_time }}</td>
+                                        <td class="text-primary fw-bold">{{ g.waktu_input|format_time if g.waktu_input else '-' }}</td>
+                                        <td class="small">{{ g.tanggal|format_day_name }}, {{ g.tanggal|format_date }}</td>
                                     </tr>
                                     {% else %}
                                     <tr><td colspan="4" class="text-center py-4 text-muted">Belum ada guru yang mengisi agenda.</td></tr>
@@ -229,8 +337,8 @@
                         </div>
                     </div>
 
-                    <!-- Teachers Not Filled -->
-                    <div class="tab-pane fade" id="unfilled-pane" role="tabpanel">
+                    <!-- Guru Belum Mengisi -->
+                    <div class="tab-pane fade" id="guru-unfilled-pane" role="tabpanel">
                         <div class="table-responsive">
                             <table class="table table-hover align-middle">
                                 <thead class="bg-light">
@@ -239,49 +347,130 @@
                                         <th>Mata Pelajaran</th>
                                         <th>Kelas</th>
                                         <th>Jadwal Waktu</th>
+                                        <th>Status Kehadiran</th>
+                                        <th>Tanggal</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {% for g in detailed_stats.teachers_not_filled %}
+                                    {% set count_guru = namespace(value=0) %}
+                                    {% for g in detailed_stats.teachers_not_filled if g.is_filled_guru == 0 %}
+                                    {% set count_guru.value = count_guru.value + 1 %}
                                     <tr>
                                         <td class="fw-bold">{{ g.guru }}</td>
                                         <td>{{ g.mapel }}</td>
-                                        <td>{{ g.kelas }}</td>
+                                        <td><span class="badge bg-secondary bg-opacity-10 text-secondary">{{ g.kelas }}</span></td>
                                         <td class="text-warning fw-bold">{{ g.jam_mulai|format_time }} - {{ g.jam_selesai|format_time }}</td>
+                                        <td>
+                                            <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-3">Belum Hadir</span>
+                                        </td>
+                                        <td class="small">{{ g.tanggal|format_day_name }}, {{ g.tanggal|format_date }}</td>
                                     </tr>
-                                    {% else %}
-                                    <tr><td colspan="4" class="text-center py-4 text-muted">Semua guru sudah mengisi agenda atau tidak ada jadwal.</td></tr>
                                     {% endfor %}
+                                    {% if count_guru.value == 0 %}
+                                    <tr><td colspan="6" class="text-center py-4 text-muted">Semua guru sudah mengisi agenda.</td></tr>
+                                    {% endif %}
                                 </tbody>
                             </table>
                         </div>
                     </div>
 
-                    <!-- Teachers Absent -->
-                    <div class="tab-pane fade" id="absent-pane" role="tabpanel">
+                    <!-- Kelas Belum Mengisi -->
+                    <div class="tab-pane fade" id="km-unfilled-pane" role="tabpanel">
                         <div class="table-responsive">
                             <table class="table table-hover align-middle">
                                 <thead class="bg-light">
                                     <tr>
-                                        <th>Nama Guru</th>
-                                        <th>Mata Pelajaran</th>
                                         <th>Kelas</th>
-                                        <th>Keterangan</th>
+                                        <th>Mata Pelajaran</th>
+                                        <th>Guru</th>
+                                        <th>Keterangan Guru</th>
+                                        <th>Status Agenda Guru</th>
+                                        <th>Jadwal Waktu</th>
+                                        <th>Tanggal</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {% for g in detailed_stats.teachers_absent %}
+                                    {% set count_km = namespace(value=0) %}
+                                    {% for g in detailed_stats.teachers_not_filled if g.is_filled_km == 0 %}
+                                    {% set count_km.value = count_km.value + 1 %}
                                     <tr>
-                                        <td class="fw-bold">{{ g.guru }}</td>
+                                        <td><span class="badge bg-secondary bg-opacity-10 text-secondary">{{ g.kelas }}</span></td>
                                         <td>{{ g.mapel }}</td>
-                                        <td>{{ g.kelas }}</td>
+                                        <td class="fw-bold">{{ g.guru }}</td>
                                         <td>
-                                            <span class="badge bg-danger rounded-pill px-3">{{ g.kehadiran_guru|upper }}</span>
-                                            <div class="extra-small text-muted mt-1">{{ g.jam_mulai|format_time }} - {{ g.jam_selesai|format_time }}</div>
+                                            {% set ket = g.keterangan_guru if g.keterangan_guru else 'Belum Diketahui' %}
+                                            {% if ket|lower == 'hadir' %}
+                                                <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3">
+                                                    <i class="fas fa-check-circle me-1"></i>Hadir
+                                                    {% if g.keterangan_from_ref %}<small class="ms-1 opacity-60" title="Berdasarkan laporan periode lain">(ref)</small>{% endif %}
+                                                </span>
+                                            {% elif 'tidak' in ket|lower %}
+                                                <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3">
+                                                    <i class="fas fa-times-circle me-1"></i>Tidak Hadir
+                                                    {% if g.keterangan_from_ref %}<small class="ms-1 opacity-60" title="Berdasarkan laporan periode lain">(ref)</small>{% endif %}
+                                                </span>
+                                            {% elif 'terlambat' in ket|lower %}
+                                                <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-3" style="color:#d97706!important;">
+                                                    <i class="fas fa-clock me-1"></i>Terlambat
+                                                    {% if g.keterangan_from_ref %}<small class="ms-1 opacity-60" title="Berdasarkan laporan periode lain">(ref)</small>{% endif %}
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-3"><i class="fas fa-question-circle me-1"></i>{{ ket }}</span>
+                                            {% endif %}
                                         </td>
+                                        <td>
+                                            {% if g.is_filled_guru == 1 %}
+                                                <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3">Sudah Isi</span>
+                                            {% else %}
+                                                <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-3" style="color:#d97706!important;">Belum Isi</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-warning fw-bold" style="color:#d97706!important;">{{ g.jam_mulai|format_time }} - {{ g.jam_selesai|format_time }}</td>
+                                        <td class="small">{{ g.tanggal|format_day_name }}, {{ g.tanggal|format_date }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                    {% if count_km.value == 0 %}
+                                    <tr><td colspan="7" class="text-center py-4 text-muted">Semua kelas sudah mengisi agenda.</td></tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- KM Filled -->
+                    <div class="tab-pane fade" id="km-filled-pane" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th>Kelas</th>
+                                        <th>Mata Pelajaran</th>
+                                        <th>Guru</th>
+                                        <th>Keterangan Guru</th>
+                                        <th>Waktu KBM</th>
+                                        <th>Waktu Input</th>
+                                        <th>Tanggal</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for g in detailed_stats.km_filled %}
+                                    <tr class="km-filled-row" data-kehadiran-guru="{{ g.kehadiran_guru }}">
+                                        <td><span class="badge bg-secondary bg-opacity-10 text-secondary">{{ g.kelas }}</span></td>
+                                        <td>{{ g.mapel }}</td>
+                                        <td class="fw-bold">{{ g.guru }}</td>
+                                        <td>
+                                            {% if g.kehadiran_guru == 'hadir' %}
+                                                <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3">Hadir</span>
+                                            {% else %}
+                                                <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3">{{ g.kehadiran_guru|replace('_', ' ')|title }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="fw-bold">{{ g.jam_mulai|format_time }} - {{ g.jam_selesai|format_time }}</td>
+                                        <td class="text-primary fw-bold">{{ g.waktu_input|format_time if g.waktu_input else '-' }}</td>
+                                        <td class="small">{{ g.tanggal|format_day_name }}, {{ g.tanggal|format_date }}</td>
                                     </tr>
                                     {% else %}
-                                    <tr><td colspan="4" class="text-center py-4 text-muted">Tidak ada laporan guru absen hari ini.</td></tr>
+                                    <tr><td colspan="7" class="text-center py-4 text-muted">Belum ada kelas yang mengisi agenda.</td></tr>
                                     {% endfor %}
                                 </tbody>
                             </table>
@@ -296,22 +485,214 @@
     </div>
 </div>
 
+<!-- Modal Total Guru (Premium Redesign) -->
+<div class="modal fade" id="guruModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable" style="max-width:1100px;">
+        <div class="modal-content border-0 shadow-xl" style="border-radius:20px;overflow:hidden;">
+
+            <!-- Header Gradient -->
+            <div class="modal-header border-0 p-0" style="background:linear-gradient(135deg,#6366f1 0%,#8b5cf6 100%);">
+                <div class="p-4 w-100">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h5 class="modal-title fw-bold text-white mb-1" style="font-size:1.25rem;">
+                                <i class="fas fa-chalkboard-teacher me-2"></i>Jadwal Guru Mengajar
+                            </h5>
+                            <p class="text-white opacity-75 small mb-3">Klik hari untuk melihat guru yang mengajar</p>
+                            <!-- Day Filter Segmented -->
+                            <div class="d-flex gap-2 flex-wrap" id="dayFilterBtns">
+                                {% for day in ['Senin','Selasa','Rabu','Kamis','Jumat'] %}
+                                <button class="day-filter-btn btn btn-sm fw-semibold px-3 py-1" data-day="{{ day }}"
+                                        onclick="filterGuruByDay('{{ day }}')" style="border-radius:20px;border:1.5px solid rgba(255,255,255,0.5);color:white;background:rgba(255,255,255,0.15);font-size:.82rem;transition:all .2s;">
+                                    {{ day }}
+                                </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close btn-close-white mt-1" data-bs-dismiss="modal"></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Subheader: search + counter -->
+            <div class="px-4 py-3 border-bottom bg-white d-flex align-items-center justify-content-between gap-3 flex-wrap">
+                <div class="d-flex align-items-center gap-3">
+                    <div>
+                        <span class="fw-bold text-dark" id="guruDayCount" style="font-size:1.5rem;">0</span>
+                        <span class="text-muted ms-1" style="font-size:.9rem;">guru mengajar hari</span>
+                        <span class="fw-bold text-primary" id="guruDayLabel" style="font-size:.9rem;"></span>
+                    </div>
+                </div>
+                <div class="position-relative" style="width:260px;">
+                    <i class="fas fa-search position-absolute text-muted" style="left:14px;top:50%;transform:translateY(-50%);font-size:.85rem;"></i>
+                    <input type="text" id="guruSearchInput"
+                           class="form-control rounded-pill border-0 bg-light ps-5"
+                           placeholder="Cari nama guru..."
+                           oninput="filterGuruByDay()">
+                </div>
+            </div>
+
+            <!-- Cards Body -->
+            <div class="modal-body p-4" style="background:#f8fafc;min-height:300px;">
+                <div class="row g-3" id="guruCardsContainer">
+                    <div class="col-12 text-center py-5 text-muted">
+                        <i class="fas fa-spinner fa-spin fa-2x mb-3 d-block text-primary opacity-50"></i>
+                        <p>Memuat data...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer border-0 bg-white px-4 py-3">
+                <button type="button" class="btn btn-light rounded-pill px-5 fw-semibold" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <style>
     .cursor-pointer { cursor: pointer; transition: transform 0.2s; }
     .cursor-pointer:hover { transform: translateY(-5px); }
+    .guru-card {
+        border-radius: 16px !important;
+        transition: transform 0.22s cubic-bezier(.4,0,.2,1), box-shadow 0.22s;
+        background: #fff;
+    }
+    .guru-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 12px 32px rgba(99,102,241,.13) !important;
+    }
+    .day-filter-btn.active-day {
+        background: white !important;
+        color: #6366f1 !important;
+        border-color: white !important;
+        font-weight: 700 !important;
+        box-shadow: 0 2px 10px rgba(0,0,0,.15);
+    }
+    .sched-chip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 5px 10px;
+        border-radius: 10px;
+        background: #f1f5f9;
+        margin-bottom: 5px;
+        font-size: .78rem;
+    }
+    .sched-chip:last-child { margin-bottom: 0; }
+    .guru-avatar {
+        width: 46px; height: 46px;
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 1.1rem; color: white;
+        flex-shrink: 0;
+    }
+    #guruModal .modal-body { max-height: 60vh; overflow-y: auto; }
 </style>
 {% endblock %}
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    function showTab(tabId) {
-        const tabEl = document.querySelector('#' + tabId);
-        if (tabEl) {
-            const tab = bootstrap.Tab.getOrCreateInstance(tabEl);
-            tab.show();
+    function showTab(tabId, title, filterValue) {
+        // Save state globally so the Date Filter knows what to reload
+        window.currentActiveTabId = tabId;
+        window.currentActiveTitle = title || 'Detail Status';
+        window.currentActiveFilter = filterValue || '';
+
+        // Set the title in the modal header
+        const titleEl = document.getElementById('detailedModalLabel');
+        if (titleEl) titleEl.innerText = window.currentActiveTitle;
+        
+        // Ensure modal summary and tab buttons are hidden
+        const summaryRow = document.getElementById('modalSummaryRow');
+        if (summaryRow) summaryRow.classList.add('d-none');
+        
+        const tabsContainer = document.getElementById('statsTabs');
+        if (tabsContainer) tabsContainer.classList.add('d-none');
+
+        // Deactivate all tab links and panels
+        document.querySelectorAll('#statsTabs .nav-link').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('show', 'active'));
+
+        // Show the target pane
+        const paneId = tabId.replace('-tab', '-pane');
+        const paneEl = document.getElementById(paneId);
+        if (paneEl) {
+            paneEl.classList.add('show', 'active');
+        }
+
+        // Apply filters to table rows
+        if (tabId === 'km-filled-tab') {
+            const rows = document.querySelectorAll('.km-filled-row');
+            let visibleCount = 0;
+            rows.forEach(row => {
+                const status = row.getAttribute('data-kehadiran-guru');
+                if (!window.currentActiveFilter) {
+                    row.classList.remove('d-none');
+                    visibleCount++;
+                } else if (window.currentActiveFilter === 'tidak-hadir') {
+                    if (status && status !== 'hadir') {
+                        row.classList.remove('d-none');
+                        visibleCount++;
+                    } else {
+                        row.classList.add('d-none');
+                    }
+                }
+            });
+            
+            // Toggle placeholder
+            let placeholder = document.getElementById('km-filled-placeholder');
+            if (!placeholder) {
+                const tbody = document.querySelector('#km-filled-pane tbody');
+                if (tbody) {
+                    placeholder = document.createElement('tr');
+                    placeholder.id = 'km-filled-placeholder';
+                    placeholder.innerHTML = '<td colspan="7" class="text-center py-4 text-muted">Tidak ada data.</td>';
+                    tbody.appendChild(placeholder);
+                }
+            }
+            if (placeholder) {
+                if (visibleCount === 0) placeholder.classList.remove('d-none');
+                else placeholder.classList.add('d-none');
+            }
         }
     }
+
+    // Handle Date Filter Change
+    document.getElementById('dashboard-date-filter').addEventListener('change', function() {
+        const date = this.value;
+        const currentUrl = new URL(window.location.href);
+        currentUrl.searchParams.set('date', date);
+        
+        if (window.currentActiveTabId) {
+            currentUrl.searchParams.set('tab', window.currentActiveTabId);
+        }
+        if (window.currentActiveTitle) {
+            currentUrl.searchParams.set('title', window.currentActiveTitle);
+        }
+        if (window.currentActiveFilter) {
+            currentUrl.searchParams.set('filter', window.currentActiveFilter);
+        }
+        
+        currentUrl.searchParams.set('open_modal', 'true');
+        window.location.href = currentUrl.toString();
+    });
+
+    // Handle Modal Persistence on Page Load
+    window.addEventListener('DOMContentLoaded', (event) => {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('open_modal') === 'true') {
+            const tabId = urlParams.get('tab') || 'students-tab';
+            const title = urlParams.get('title') || 'Detail Status';
+            const filter = urlParams.get('filter') || '';
+            
+            showTab(tabId, title, filter);
+
+            const modalEl = document.getElementById('detailedStatsModal');
+            const myModal = new bootstrap.Modal(modalEl);
+            myModal.show();
+        }
+    });
 
     const chartData = {{ chart_data|tojson|safe }};
     if (chartData && chartData.length > 0) {
@@ -365,5 +746,133 @@
             }
         });
     }
+
+    // =====================================================
+    // MODAL GURU - Jadwal per Hari (Premium)
+    // =====================================================
+    const teacherScheduleData = {{ detailed_stats.teachers_schedule_all | tojson | safe }};
+
+    // Auto-detect hari ini (Senin-Jumat)
+    const _jsDay = new Date().getDay(); // 0=Sun,1=Mon,...
+    const _dayNames = {1:'Senin',2:'Selasa',3:'Rabu',4:'Kamis',5:'Jumat'};
+    const _validDays = ['Senin','Selasa','Rabu','Kamis','Jumat'];
+    let activeGuruDay = _dayNames[_jsDay] || 'Senin';
+
+    const GURU_COLORS = [
+        '#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6',
+        '#06b6d4','#ec4899','#84cc16','#f97316','#14b8a6',
+        '#a855f7','#3b82f6','#22c55e','#d97706','#e11d48'
+    ];
+    // Assign colors consistently by teacher name (not by order per day)
+    const guruColorCache = {};
+    let guruColorIdx = 0;
+    function getGuruColor(nama) {
+        if (!guruColorCache[nama]) {
+            guruColorCache[nama] = GURU_COLORS[guruColorIdx % GURU_COLORS.length];
+            guruColorIdx++;
+        }
+        return guruColorCache[nama];
+    }
+    // Pre-assign colors for all teachers
+    [...new Set(teacherScheduleData.map(s => s.guru))].sort().forEach(n => getGuruColor(n));
+
+    function fmtT(t) {
+        if (!t) return '--:--';
+        const p = String(t).split(':');
+        return `${p[0].padStart(2,'0')}:${p[1].padStart(2,'0')}`;
+    }
+
+    function filterGuruByDay(day) {
+        if (day) activeGuruDay = day;
+        const q = (document.getElementById('guruSearchInput')?.value || '').toLowerCase().trim();
+
+        // Update pill active state
+        document.querySelectorAll('.day-filter-btn').forEach(btn => {
+            const isActive = btn.dataset.day === activeGuruDay;
+            btn.classList.toggle('active-day', isActive);
+        });
+
+        // Build guru map for active day
+        const dayRows = teacherScheduleData.filter(s => s.hari === activeGuruDay);
+        const guruMap = {};
+        dayRows.forEach(s => {
+            if (!guruMap[s.guru]) guruMap[s.guru] = { nama: s.guru, mapel: s.mapel || '—', schedules: [] };
+            guruMap[s.guru].schedules.push({ kelas: s.kelas, jam_mulai: s.jam_mulai, jam_selesai: s.jam_selesai });
+        });
+
+        let guruList = Object.values(guruMap);
+        if (q) guruList = guruList.filter(g => g.nama.toLowerCase().includes(q));
+
+        // Counter
+        const countEl = document.getElementById('guruDayCount');
+        const labelEl = document.getElementById('guruDayLabel');
+        if (countEl) countEl.textContent = guruList.length;
+        if (labelEl) labelEl.textContent = activeGuruDay;
+
+        const container = document.getElementById('guruCardsContainer');
+        if (!container) return;
+
+        if (guruList.length === 0) {
+            container.innerHTML = `
+                <div class="col-12 text-center py-5">
+                    <div style="opacity:.4;font-size:3rem;"><i class="fas fa-calendar-times"></i></div>
+                    <p class="text-muted mt-3 mb-0">${q ? 'Guru "'+q+'" tidak ditemukan.' : 'Tidak ada jadwal hari '+activeGuruDay+'.'}</p>
+                </div>`;
+            return;
+        }
+
+        container.innerHTML = guruList.map(guru => {
+            const color = getGuruColor(guru.nama);
+            const initials = guru.nama.trim().split(' ').slice(0,2).map(w=>w[0]?.toUpperCase()||'').join('');
+
+            const chips = guru.schedules.map(s => `
+                <div class="sched-chip">
+                    <span class="fw-semibold text-dark" style="font-size:.75rem;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${s.kelas}">${s.kelas}</span>
+                    <span class="fw-bold" style="color:${color};font-size:.75rem;white-space:nowrap;">${fmtT(s.jam_mulai)}&nbsp;–&nbsp;${fmtT(s.jam_selesai)}</span>
+                </div>`).join('');
+
+            const sesiLabel = guru.schedules.length === 1 ? '1 sesi' : guru.schedules.length + ' sesi';
+
+            return `
+            <div class="col-xl-3 col-lg-4 col-md-6">
+                <div class="guru-card card border-0 shadow-sm h-100">
+                    <div class="card-body p-0">
+                        <!-- Card Header strip -->
+                        <div style="height:5px;background:linear-gradient(90deg,${color},${color}99);border-radius:16px 16px 0 0;"></div>
+                        <div class="p-3">
+                            <!-- Avatar + Name -->
+                            <div class="d-flex align-items-center gap-3 mb-3">
+                                <div class="guru-avatar" style="background:linear-gradient(135deg,${color},${color}bb);">${initials}</div>
+                                <div class="overflow-hidden flex-grow-1">
+                                    <div class="fw-bold text-dark lh-sm" style="font-size:.875rem;" title="${guru.nama}">${guru.nama}</div>
+                                    <span class="badge mt-1" style="background:${color}1a;color:${color};font-size:.68rem;border-radius:20px;padding:3px 8px;">${guru.mapel}</span>
+                                </div>
+                            </div>
+                            <!-- Schedule chips -->
+                            <div>${chips}</div>
+                        </div>
+                    </div>
+                    <!-- Footer -->
+                    <div class="card-footer border-0 px-3 py-2 d-flex align-items-center justify-content-between"
+                         style="background:${color}0d;border-radius:0 0 16px 16px;">
+                        <small class="text-muted fw-semibold">${sesiLabel} hari ini</small>
+                        <span class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+                              style="width:22px;height:22px;background:${color};font-size:.7rem;">${guru.schedules.length}</span>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // Auto-open: select today's day
+    document.getElementById('guruModal')?.addEventListener('show.bs.modal', () => {
+        const _today = _dayNames[new Date().getDay()] || 'Senin';
+        activeGuruDay = _validDays.includes(_today) ? _today : 'Senin';
+        document.getElementById('guruSearchInput').value = '';
+    });
+    document.getElementById('guruModal')?.addEventListener('shown.bs.modal', () => {
+        filterGuruByDay(activeGuruDay);
+    });
+
 </script>
 {% endblock %}

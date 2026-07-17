@@ -115,6 +115,14 @@ def format_date(date_val):
 def format_day_name(date_val):
     if not date_val:
         return ""
+    
+    if isinstance(date_val, str):
+        try:
+            from datetime import datetime
+            date_val = datetime.strptime(date_val, '%Y-%m-%d')
+        except:
+            return date_val
+
     day_names = {
         'Monday': 'Senin', 'Tuesday': 'Selasa', 'Wednesday': 'Rabu',
         'Thursday': 'Kamis', 'Friday': 'Jumat', 'Saturday': 'Sabtu', 'Sunday': 'Minggu'
@@ -245,24 +253,50 @@ def dashboard():
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
     
-    # Dashboard stats
-    cursor.execute("SELECT COUNT(*) as total FROM guru")
+    # Filter Date handling
+    filter_date_str = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
+    try:
+        filter_date_dt = datetime.strptime(filter_date_str, '%Y-%m-%d')
+        filter_date = filter_date_dt.date()
+    except:
+        filter_date_dt = datetime.now()
+        filter_date = filter_date_dt.date()
+        filter_date_str = filter_date.strftime('%Y-%m-%d')
+
+    # Adjust filter_date based on day filter if provided
+    target_day = request.args.get('hari')
+    day_to_weekday = {
+        'Senin': 0, 'Selasa': 1, 'Rabu': 2, 'Kamis': 3, 'Jumat': 4, 'Sabtu': 5, 'Minggu': 6
+    }
+    if target_day in day_to_weekday:
+        target_weekday = day_to_weekday[target_day]
+        current_weekday = filter_date_dt.weekday()
+        day_diff = target_weekday - current_weekday
+        filter_date_dt = filter_date_dt + timedelta(days=day_diff)
+        filter_date = filter_date_dt.date()
+        filter_date_str = filter_date.strftime('%Y-%m-%d')
+        
+    today = datetime.now().date()
+    is_past_date = filter_date < today
+
+    # Dashboard stats (respecting filter_date)
+    cursor.execute("SELECT COUNT(*) as total FROM guru WHERE role = 'guru'")
     total_guru = cursor.fetchone()['total']
     
     cursor.execute("SELECT COUNT(*) as total FROM siswa")
     total_siswa = cursor.fetchone()['total']
     
-    cursor.execute("SELECT COUNT(*) as today FROM agenda WHERE DATE(tanggal) = CURDATE()")
-    today_agenda = cursor.fetchone()['today']
+    cursor.execute("SELECT COUNT(*) as total FROM agenda WHERE tanggal = %s", (filter_date,))
+    today_agenda = cursor.fetchone()['total']
     
     cursor.execute("""
         SELECT COUNT(*) as absent 
         FROM absensi a 
-        WHERE a.tanggal = CURDATE() AND a.status IN ('izin', 'sakit', 'alpa')
-    """)
+        WHERE a.tanggal = %s AND a.status IN ('izin', 'sakit', 'alpa')
+    """, (filter_date,))
     absent = cursor.fetchone()['absent']
     
-    # Recent activities (Agendas for today)
+    # Recent activities (Agendas for filtered date)
     cursor.execute("""
         SELECT g.nama as guru, k.nama_kelas as kelas, m.nama_mapel as mapel, 
                ag.jam_mulai, ag.jam_selesai, 'hadir' as status
@@ -270,20 +304,20 @@ def dashboard():
         JOIN guru g ON ag.id_guru = g.id_guru
         JOIN kelas k ON ag.id_kelas = k.id_kelas
         LEFT JOIN mapel m ON ag.id_mapel = m.id_mapel
-        WHERE ag.tanggal = CURDATE()
+        WHERE ag.tanggal = %s
         GROUP BY ag.id_agenda
         ORDER BY ag.jam_mulai DESC LIMIT 10
-    """)
+    """, (filter_date,))
     recent_activities = cursor.fetchall()
     
-    # Notifications (sample data - replace with real queries)
+    # Notifications (sample data)
     notifications = [
         {'title': 'Rapat Guru Wajib', 'time': 'Hari ini, 14:00', 'priority': 'high'},
         {'title': 'Update Kurikulum', 'time': '2 jam lalu'},
         {'title': 'Ujian Tengah Semester', 'time': 'Besok 08:00'}
     ]
     
-    # Chart data - monthly attendance (with filter)
+    # Chart data - monthly attendance
     chart_kelas_id = request.args.get('chart_kelas')
     chart_where = "WHERE ag.tanggal >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)"
     chart_params = []
@@ -303,57 +337,64 @@ def dashboard():
     """, chart_params)
     chart_data = cursor.fetchall()
     
-    # Current month attendance % for the specific teacher (or overall for admin)
+    # Current month attendance %
+    cursor.execute("""
+        SELECT 
+            CASE 
+                WHEN COUNT(a.id_absensi) > 0 
+                THEN ROUND((SUM(CASE WHEN a.status = 'hadir' THEN 1 ELSE 0 END) / COUNT(a.id_absensi)) * 100, 1)
+                ELSE 0 
+            END as attendance_pct
+        FROM agenda ag 
+        JOIN absensi a ON ag.id_agenda = a.id_agenda 
+        WHERE MONTH(ag.tanggal) = MONTH(%s) AND YEAR(ag.tanggal) = YEAR(%s)
+    """, (filter_date, filter_date))
+    result = cursor.fetchone()
+    attendance_pct = result['attendance_pct'] if result and result['attendance_pct'] is not None else 0.0
+    
+    # Teacher's own attendance %
+    teacher_attendance_pct = 0.0
     if session.get('role') == 'guru':
         cursor.execute("""
             SELECT 
                 CASE 
-                    WHEN COUNT(a.id_absensi) > 0 
-                    THEN ROUND((SUM(CASE WHEN a.status = 'hadir' THEN 1 ELSE 0 END) / COUNT(a.id_absensi)) * 100, 1)
-                    ELSE 0 
+                    WHEN COUNT(ak.id_agenda_km) > 0 
+                    THEN ROUND((SUM(CASE WHEN ak.kehadiran_guru != 'tidak_hadir' THEN 1 ELSE 0 END) / COUNT(ak.id_agenda_km)) * 100, 1)
+                    ELSE 100.0 
                 END as attendance_pct
-            FROM agenda ag 
-            JOIN absensi a ON ag.id_agenda = a.id_agenda 
-            WHERE ag.id_guru = %s AND MONTH(ag.tanggal) = MONTH(CURDATE()) AND YEAR(ag.tanggal) = YEAR(CURDATE())
+            FROM agenda_km ak
+            JOIN jadwal j ON ak.id_kelas = j.id_kelas 
+                         AND ak.id_mapel = j.id_mapel 
+                         AND ak.jam_mulai = j.jam_mulai
+            WHERE j.id_guru = %s AND MONTH(ak.tanggal) = MONTH(CURDATE()) AND YEAR(ak.tanggal) = YEAR(CURDATE())
         """, (session.get('user_id'),))
-    else:
-        cursor.execute("""
-            SELECT 
-                CASE 
-                    WHEN COUNT(a.id_absensi) > 0 
-                    THEN ROUND((SUM(CASE WHEN a.status = 'hadir' THEN 1 ELSE 0 END) / COUNT(a.id_absensi)) * 100, 1)
-                    ELSE 0 
-                END as attendance_pct
-            FROM agenda ag 
-            JOIN absensi a ON ag.id_agenda = a.id_agenda 
-            WHERE MONTH(ag.tanggal) = MONTH(CURDATE()) AND YEAR(ag.tanggal) = YEAR(CURDATE())
-        """)
-    result = cursor.fetchone()
-    attendance_pct = result['attendance_pct'] if result and result['attendance_pct'] is not None else 0.0
-    
-    # Get all agendas for guru dashboard
+        result = cursor.fetchone()
+        teacher_attendance_pct = result['attendance_pct'] if result and result['attendance_pct'] is not None else 100.0
+
+    # Get agendas for filtered date
     cursor.execute("""
         SELECT ag.*, k.nama_kelas as kelas, m.nama_mapel as mapel
         FROM agenda ag
         JOIN kelas k ON ag.id_kelas = k.id_kelas
         LEFT JOIN mapel m ON ag.id_mapel = m.id_mapel
-        ORDER BY ag.tanggal DESC LIMIT 10
-    """)
+        WHERE ag.tanggal = %s
+        ORDER BY ag.jam_mulai DESC LIMIT 10
+    """, (filter_date,))
     all_agendas = cursor.fetchall()
     
     cursor.execute("SELECT * FROM kelas ORDER BY nama_kelas")
     kelas_list = cursor.fetchall()
 
-    # Get teacher's schedule for today
+    # Indonesian Day Names
+    day_names = {
+        'Monday': 'Senin', 'Tuesday': 'Selasa', 'Wednesday': 'Rabu',
+        'Thursday': 'Kamis', 'Friday': 'Jumat', 'Saturday': 'Sabtu', 'Sunday': 'Minggu'
+    }
+    filter_day_name = day_names.get(filter_date_dt.strftime('%A'), 'Senin')
+
+    # Get teacher's schedule for filtered date
     today_schedules = []
     if session.get('role') == 'guru':
-        # Translate day to Indonesian
-        day_names = {
-            'Monday': 'Senin', 'Tuesday': 'Selasa', 'Wednesday': 'Rabu',
-            'Thursday': 'Kamis', 'Friday': 'Jumat', 'Saturday': 'Sabtu', 'Sunday': 'Minggu'
-        }
-        today_name = day_names.get(datetime.now().strftime('%A'), 'Senin')
-        
         cursor.execute("""
             SELECT j.*, k.nama_kelas as kelas, m.nama_mapel as mapel
             FROM jadwal j
@@ -361,35 +402,21 @@ def dashboard():
             LEFT JOIN mapel m ON j.id_mapel = m.id_mapel
             WHERE j.id_guru = %s AND j.hari = %s
             ORDER BY j.jam_mulai
-        """, (session.get('user_id'), today_name))
+        """, (session.get('user_id'), filter_day_name))
         today_schedules = cursor.fetchall()
         
-        # Filter agendas and activities for guru
-        cursor.execute("""
-            SELECT ag.*, k.nama_kelas as kelas, m.nama_mapel as mapel
-            FROM agenda ag
-            JOIN kelas k ON ag.id_kelas = k.id_kelas
-            LEFT JOIN mapel m ON ag.id_mapel = m.id_mapel
-            WHERE ag.id_guru = %s
-            ORDER BY ag.tanggal DESC LIMIT 10
-        """, (session.get('user_id'),))
-        all_agendas = cursor.fetchall()
-        
-        cursor.execute("SELECT COUNT(*) as total FROM agenda WHERE id_guru = %s AND DATE(tanggal) = CURDATE()", (session.get('user_id'),))
-        today_agenda = cursor.fetchone()['total']
-
-        # Find next schedule
-        now_time = datetime.now().time()
-        next_schedule = None
-        for s in today_schedules:
-            s_time = s['jam_mulai']
-            if hasattr(s_time, 'total_seconds'):
-                s_time = (datetime.min + s_time).time()
-            if s_time > now_time:
-                next_schedule = s
-                break
-        # Determine completion status
+        # Completion status
         is_all_filled = (today_agenda >= len(today_schedules)) if today_schedules else True
+        next_schedule = None
+        if filter_date == today:
+            now_time = datetime.now().time()
+            for s in today_schedules:
+                s_time = s['jam_mulai']
+                if hasattr(s_time, 'total_seconds'):
+                    s_time = (datetime.min + s_time).time()
+                if s_time > now_time:
+                    next_schedule = s
+                    break
     else:
         next_schedule = None
         is_all_filled = True
@@ -401,31 +428,22 @@ def dashboard():
             SELECT ak.*, m.nama_mapel as mapel
             FROM agenda_km ak
             LEFT JOIN mapel m ON ak.id_mapel = m.id_mapel
-            WHERE ak.id_siswa = %s
-            ORDER BY ak.tanggal DESC LIMIT 10
-        """, (session.get('user_id'),))
+            WHERE ak.id_siswa = %s AND ak.tanggal = %s
+            ORDER BY ak.jam_mulai DESC LIMIT 10
+        """, (session.get('user_id'), filter_date))
         km_agendas = cursor.fetchall()
-        
-        # Get schedule for KM's class (handle day filter)
-        day_names = {
-            'Monday': 'Senin', 'Tuesday': 'Selasa', 'Wednesday': 'Rabu',
-            'Thursday': 'Kamis', 'Friday': 'Jumat', 'Saturday': 'Sabtu', 'Sunday': 'Minggu'
-        }
-        selected_day = request.args.get('hari')
-        if not selected_day:
-            selected_day = day_names.get(datetime.now().strftime('%A'), 'Senin')
         
         cursor.execute("""
             SELECT j.*, k.nama_kelas as kelas, m.nama_mapel as mapel, g.nama as guru,
                    (SELECT COUNT(*) FROM agenda_km ak 
                     WHERE ak.id_mapel = j.id_mapel 
                     AND ak.id_kelas = j.id_kelas 
-                    AND ak.tanggal = CURDATE()
+                    AND ak.tanggal = %s
                     AND ak.jam_mulai = j.jam_mulai) as is_reported,
                    (SELECT COUNT(*) FROM agenda a 
                     WHERE a.id_mapel = j.id_mapel 
                     AND a.id_kelas = j.id_kelas 
-                    AND a.tanggal = CURDATE()
+                    AND a.tanggal = %s
                     AND a.jam_mulai = j.jam_mulai) as is_filled_by_guru
             FROM jadwal j
             JOIN kelas k ON j.id_kelas = k.id_kelas
@@ -433,16 +451,13 @@ def dashboard():
             LEFT JOIN guru g ON j.id_guru = g.id_guru
             WHERE j.id_kelas = %s AND j.hari = %s
             ORDER BY j.jam_mulai
-        """, (session.get('id_kelas'), selected_day))
+        """, (filter_date, filter_date, session.get('id_kelas'), filter_day_name))
         today_schedules = cursor.fetchall()
         
-        # Check if KM has filled today's agenda (only for current day)
-        if selected_day == day_names.get(datetime.now().strftime('%A'), 'Senin'):
-            cursor.execute("SELECT COUNT(*) as total FROM agenda_km WHERE id_siswa = %s AND DATE(tanggal) = CURDATE()", (session.get('user_id'),))
-            today_agenda_km_count = cursor.fetchone()['total']
-            is_all_filled = (today_agenda_km_count >= len(today_schedules)) if today_schedules else True
-        else:
-            is_all_filled = True # Hide status if looking at other days
+        # Check if KM has filled
+        cursor.execute("SELECT COUNT(*) as total FROM agenda_km WHERE id_siswa = %s AND tanggal = %s", (session.get('user_id'), filter_date))
+        today_agenda_km_count = cursor.fetchone()['total']
+        is_all_filled = (today_agenda_km_count >= len(today_schedules)) if today_schedules else True
 
     # Detailed Admin Stats for Modal
     detailed_stats = {
@@ -453,27 +468,24 @@ def dashboard():
     }
     
     if session.get('role') == 'admin':
-        day_names = {
-            'Monday': 'Senin', 'Tuesday': 'Selasa', 'Wednesday': 'Rabu',
-            'Thursday': 'Kamis', 'Friday': 'Jumat', 'Saturday': 'Sabtu', 'Sunday': 'Minggu'
-        }
-        today_name = day_names.get(datetime.now().strftime('%A'), 'Senin')
-
-        # 1. Teachers who filled agenda today
+        # 1. Teachers who filled agenda
         cursor.execute("""
-            SELECT g.nama as guru, m.nama_mapel as mapel, k.nama_kelas as kelas, ag.jam_mulai, ag.jam_selesai
+            SELECT g.nama as guru, m.nama_mapel as mapel, k.nama_kelas as kelas, 
+                   ag.jam_mulai, ag.jam_selesai, ag.created_at as waktu_input, ag.tanggal
             FROM agenda ag
             JOIN guru g ON ag.id_guru = g.id_guru
             JOIN kelas k ON ag.id_kelas = k.id_kelas
             LEFT JOIN mapel m ON ag.id_mapel = m.id_mapel
-            WHERE ag.tanggal = CURDATE()
+            WHERE ag.tanggal = %s
             ORDER BY ag.jam_mulai
-        """)
+        """, (filter_date,))
         detailed_stats['teachers_filled'] = cursor.fetchall()
 
-        # 2. Teachers who are absent today (Reported by KM)
+        # 2. Kelas Sudah Mengisi (KM Filled)
         cursor.execute("""
-            SELECT g.nama as guru, m.nama_mapel as mapel, k.nama_kelas as kelas, ak.jam_mulai, ak.jam_selesai, ak.kehadiran_guru
+            SELECT k.nama_kelas as kelas, m.nama_mapel as mapel, g.nama as guru,
+                   ak.jam_mulai, ak.jam_selesai, ak.created_at as waktu_input, ak.tanggal,
+                   IF(ag.id_agenda IS NOT NULL, 'hadir', ak.kehadiran_guru) as kehadiran_guru
             FROM agenda_km ak
             JOIN kelas k ON ak.id_kelas = k.id_kelas
             LEFT JOIN mapel m ON ak.id_mapel = m.id_mapel
@@ -482,53 +494,122 @@ def dashboard():
                          AND ak.jam_mulai = j.jam_mulai
                          AND j.hari = %s
             JOIN guru g ON j.id_guru = g.id_guru
-            WHERE ak.tanggal = CURDATE() AND ak.kehadiran_guru != 'hadir'
+            LEFT JOIN agenda ag ON ag.id_kelas = ak.id_kelas 
+                               AND ag.id_mapel = ak.id_mapel 
+                               AND ag.jam_mulai = ak.jam_mulai 
+                               AND ag.tanggal = ak.tanggal
+            WHERE ak.tanggal = %s
             ORDER BY ak.jam_mulai
-        """, (today_name,))
-        detailed_stats['teachers_absent'] = cursor.fetchall()
+        """, (filter_day_name, filter_date))
+        detailed_stats['km_filled'] = cursor.fetchall()
 
-        # 3. Teachers who haven't filled agenda today
-        cursor.execute("""
-            SELECT g.nama as guru, m.nama_mapel as mapel, k.nama_kelas as kelas, j.jam_mulai, j.jam_selesai
+        # 3. Belum Mengisi (Schedules missing Guru or KM agenda)
+        cursor.execute(f"""
+            SELECT g.nama as guru, m.nama_mapel as mapel, k.nama_kelas as kelas, j.jam_mulai, j.jam_selesai,
+                   IF(ag.id_agenda IS NULL, 0, 1) as is_filled_guru,
+                   IF(ak.id_agenda_km IS NULL, 0, 1) as is_filled_km,
+                   ak.kehadiran_guru as status_guru_dari_km,
+                   (SELECT ak2.kehadiran_guru FROM agenda_km ak2
+                    WHERE ak2.id_kelas = j.id_kelas AND ak2.id_mapel = j.id_mapel AND ak2.tanggal = %s
+                    ORDER BY ak2.created_at DESC LIMIT 1) as ref_kehadiran_guru,
+                   '{filter_date}' as tanggal
             FROM jadwal j
             JOIN guru g ON j.id_guru = g.id_guru
             JOIN kelas k ON j.id_kelas = k.id_kelas
             LEFT JOIN mapel m ON j.id_mapel = m.id_mapel
-            WHERE j.hari = %s
-            AND NOT EXISTS (
-                SELECT 1 FROM agenda ag 
-                WHERE ag.id_guru = j.id_guru 
-                AND ag.id_kelas = j.id_kelas 
-                AND ag.id_mapel = j.id_mapel
-                AND ag.tanggal = CURDATE()
-                AND ag.jam_mulai = j.jam_mulai
-            )
-            AND NOT EXISTS (
-                SELECT 1 FROM agenda_km ak
-                WHERE ak.id_kelas = j.id_kelas 
-                AND ak.id_mapel = j.id_mapel
-                AND ak.tanggal = CURDATE()
-                AND ak.jam_mulai = j.jam_mulai
-                AND ak.kehadiran_guru != 'hadir'
-            )
-            ORDER BY j.jam_mulai
-        """, (today_name,))
-        detailed_stats['teachers_not_filled'] = cursor.fetchall()
+            LEFT JOIN agenda ag ON ag.id_kelas = j.id_kelas AND ag.id_mapel = j.id_mapel AND ag.jam_mulai = j.jam_mulai AND ag.tanggal = %s
+            LEFT JOIN agenda_km ak ON ak.id_kelas = j.id_kelas AND ak.id_mapel = j.id_mapel AND ak.jam_mulai = j.jam_mulai AND ak.tanggal = %s
+            WHERE j.hari = %s AND (ag.id_agenda IS NULL OR ak.id_agenda_km IS NULL)
+            ORDER BY j.jam_mulai, k.nama_kelas
+        """, (filter_date, filter_date, filter_date, filter_day_name))
+        not_filled = cursor.fetchall()
+        
+        # Determine "Belum Diisi Oleh" dan "Keterangan Guru"
+        # ref_kehadiran_guru = status dari slot LAIN di hari yang sama (jika ada)
+        for nf in not_filled:
+            if nf['is_filled_guru'] == 0 and nf['is_filled_km'] == 0:
+                nf['belum_diisi_oleh'] = 'Guru & KM'
+                # Gunakan ref dari slot lain jika ada
+                if nf.get('ref_kehadiran_guru'):
+                    nf['keterangan_guru'] = nf['ref_kehadiran_guru'].replace('_', ' ').title()
+                    nf['keterangan_from_ref'] = True
+                else:
+                    nf['keterangan_guru'] = 'Belum Diketahui'
+                    nf['keterangan_from_ref'] = False
+            elif nf['is_filled_guru'] == 0 and nf['is_filled_km'] == 1:
+                nf['belum_diisi_oleh'] = 'Guru'
+                nf['keterangan_guru'] = nf['status_guru_dari_km'].replace('_', ' ').title() if nf['status_guru_dari_km'] else 'Belum Diketahui'
+                nf['keterangan_from_ref'] = False
+            elif nf['is_filled_guru'] == 1 and nf['is_filled_km'] == 0:
+                nf['belum_diisi_oleh'] = 'KM'
+                nf['keterangan_guru'] = 'Hadir'
+                nf['keterangan_from_ref'] = False
+                
+        detailed_stats['teachers_not_filled'] = not_filled
 
-        # 4. Students who are absent today
+        # 4. Students who are absent
         cursor.execute("""
-            SELECT s.nama as siswa, k.nama_kelas as kelas, abs.status, m.nama_mapel as mapel
+            SELECT s.id_siswa, s.nama as siswa, k.nama_kelas as kelas, m.nama_mapel as mapel, abs.tanggal,
+                   MAX(abs.status) as status,
+                   MAX(COALESCE(ag.created_at, ak.created_at)) as waktu_input, 
+                   IF(MAX(abs.id_agenda) IS NULL, 'Ketua Murid', 'Guru') as diinput_oleh
             FROM absensi abs
             JOIN siswa s ON abs.id_siswa = s.id_siswa
             JOIN kelas k ON s.id_kelas = k.id_kelas
             LEFT JOIN mapel m ON abs.id_mapel = m.id_mapel
-            WHERE abs.tanggal = CURDATE() AND abs.status != 'hadir'
+            LEFT JOIN agenda ag ON abs.id_agenda = ag.id_agenda
+            LEFT JOIN agenda_km ak ON abs.id_kelas = ak.id_kelas 
+                                  AND abs.id_mapel = ak.id_mapel 
+                                  AND abs.tanggal = ak.tanggal 
+                                  AND abs.jam_mulai = ak.jam_mulai
+            WHERE abs.tanggal = %s AND abs.status != 'hadir'
+            GROUP BY s.id_siswa, s.nama, k.nama_kelas, m.nama_mapel, abs.tanggal
             ORDER BY k.nama_kelas, s.nama
-        """)
+        """, (filter_date,))
         detailed_stats['students_absent'] = cursor.fetchall()
+        cursor.execute("SELECT COUNT(*) as c FROM jadwal WHERE hari = %s", (filter_day_name,))
+        total_jadwal_hari_ini = cursor.fetchone()['c']
+        
+        cursor.execute("SELECT COUNT(*) as c FROM agenda WHERE tanggal = %s", (filter_date,))
+        sudah_isi_guru = cursor.fetchone()['c']
+        
+        cursor.execute("SELECT COUNT(*) as c FROM agenda_km WHERE tanggal = %s", (filter_date,))
+        sudah_isi_km = cursor.fetchone()['c']
+        
+        cursor.execute("""
+            SELECT COUNT(*) as c 
+            FROM agenda_km ak
+            LEFT JOIN agenda ag ON ak.id_kelas = ag.id_kelas 
+                               AND ak.id_mapel = ag.id_mapel 
+                               AND ak.jam_mulai = ag.jam_mulai 
+                               AND ak.tanggal = ag.tanggal
+            WHERE ak.tanggal = %s AND ak.kehadiran_guru != 'hadir' AND ag.id_agenda IS NULL
+        """, (filter_date,))
+        guru_tidak_hadir_km = cursor.fetchone()['c']
+        
+        detailed_stats['summary'] = {
+            'sudah_isi_guru': sudah_isi_guru,
+            'sudah_isi_km': sudah_isi_km,
+            'belum_isi_guru': max(0, total_jadwal_hari_ini - sudah_isi_guru),
+            'belum_isi_km': max(0, total_jadwal_hari_ini - sudah_isi_km),
+            'guru_tidak_hadir_km': guru_tidak_hadir_km
+        }
+
+        # Query jadwal semua guru per hari (Senin-Jumat) untuk modal Total Guru
+        cursor.execute("""
+            SELECT g.id_guru, g.nama as guru, m.nama_mapel as mapel,
+                   k.nama_kelas as kelas, j.jam_mulai, j.jam_selesai, j.hari
+            FROM jadwal j
+            JOIN guru g ON j.id_guru = g.id_guru
+            JOIN kelas k ON j.id_kelas = k.id_kelas
+            LEFT JOIN mapel m ON j.id_mapel = m.id_mapel
+            WHERE g.role = 'guru'
+            ORDER BY j.hari, g.nama, j.jam_mulai
+        """)
+        teachers_schedule_all = cursor.fetchall()
+        detailed_stats['teachers_schedule_all'] = teachers_schedule_all
 
     conn.close()
-    
     if session.get('role') == 'admin':
         template = 'dashboard_admin.html'
     elif session.get('role') == 'guru':
@@ -551,9 +632,12 @@ def dashboard():
                          kelas_list=kelas_list,
                          chart_data=chart_data,
                          attendance_pct=attendance_pct,
+                         teacher_attendance_pct=teacher_attendance_pct,
                          today_schedules=today_schedules,
                          next_schedule=next_schedule,
                          is_all_filled=is_all_filled,
+                         filter_date_str=filter_date_str,
+                         today_date=today.strftime('%Y-%m-%d'),
                          today=datetime.now())
 
 @app.route('/data-guru')
@@ -573,7 +657,22 @@ def data_guru():
     mapel_list = cursor.fetchall()
     
     query = """
-        SELECT g.*, m.nama_mapel 
+        SELECT g.*, m.nama_mapel,
+               COALESCE((
+                   SELECT 
+                       CASE 
+                           WHEN COUNT(ak.id_agenda_km) > 0 
+                           THEN ROUND((SUM(CASE WHEN ak.kehadiran_guru != 'tidak_hadir' THEN 1 ELSE 0 END) / COUNT(ak.id_agenda_km)) * 100, 1)
+                           ELSE 100.0 
+                       END
+                   FROM agenda_km ak
+                   JOIN jadwal j ON ak.id_kelas = j.id_kelas 
+                                AND ak.id_mapel = j.id_mapel 
+                                AND ak.jam_mulai = j.jam_mulai
+                   WHERE j.id_guru = g.id_guru 
+                   AND MONTH(ak.tanggal) = MONTH(CURDATE()) 
+                   AND YEAR(ak.tanggal) = YEAR(CURDATE())
+               ), 100.0) as attendance_rate
         FROM guru g 
         LEFT JOIN mapel m ON g.id_mapel = m.id_mapel 
         WHERE g.role = 'guru'
@@ -1127,6 +1226,22 @@ def agenda():
             ts = int(j['jam_selesai'].total_seconds())
             j['jam_selesai'] = f"{ts // 3600:02d}:{(ts % 3600) // 60:02d}"
 
+    # Fetch already filled agendas for this teacher
+    cursor.execute("""
+        SELECT tanggal, id_kelas, id_mapel, jam_mulai 
+        FROM agenda 
+        WHERE id_guru = %s
+    """, (session.get('user_id'),))
+    filled_agendas = cursor.fetchall()
+    for fa in filled_agendas:
+        if hasattr(fa['tanggal'], 'strftime'):
+            fa['tanggal'] = fa['tanggal'].strftime('%Y-%m-%d')
+        else:
+            fa['tanggal'] = str(fa['tanggal'])
+        if hasattr(fa['jam_mulai'], 'total_seconds'):
+            ts = int(fa['jam_mulai'].total_seconds())
+            fa['jam_mulai'] = f"{ts // 3600:02d}:{(ts % 3600) // 60:02d}"
+
     # Fetch all students for absensi (to ensure edit works for all classes)
     cursor.execute("""
         SELECT s.id_siswa, s.nama, s.nis, s.id_kelas
@@ -1167,6 +1282,7 @@ def agenda():
                            kelas_list=kelas_list, mapel_list=mapel_list, 
                            full_jadwal=full_jadwal, siswa_list=siswa_list, 
                            attendance_data=attendance_data,
+                           filled_agendas=filled_agendas,
                            today=datetime.now().strftime('%Y-%m-%d'))
 
 @app.route('/laporan', methods=['GET', 'POST'])
@@ -1208,7 +1324,7 @@ def laporan():
     # Base WHERE for agenda
     ag_where = where_conditions
     # Base WHERE for absensi (standalone)
-    ab_where = where_conditions.replace('ag.', 'a.')
+    ab_where = where_conditions.replace('ag.tanggal', 'a.tanggal').replace('ag.id_kelas', 's.id_kelas').replace('ag.', 'a.')
 
     if report_type == 'kehadiran':
         # Total sessions (agendas)
@@ -1246,11 +1362,13 @@ def laporan():
 
     # Detailed absent students (Standalone and Agenda-linked)
     cursor.execute(f"""
-        SELECT s.nama as nama_siswa, s.nis, a.status, a.tanggal, k.nama_kelas as kelas, g.nama as guru
+        SELECT s.nama as nama_siswa, s.nis, a.status, a.tanggal, k.nama_kelas as kelas, g.nama as guru,
+               COALESCE(ag.created_at, a.created_at) as waktu_input
         FROM absensi a
         JOIN siswa s ON a.id_siswa = s.id_siswa
-        JOIN kelas k ON a.id_kelas = k.id_kelas
+        JOIN kelas k ON s.id_kelas = k.id_kelas
         JOIN guru g ON a.id_guru = g.id_guru
+        LEFT JOIN agenda ag ON a.id_agenda = ag.id_agenda
         {ab_where} AND a.status IN ('izin', 'sakit', 'alpa')
         ORDER BY a.tanggal DESC
     """, params)
@@ -1259,7 +1377,24 @@ def laporan():
     # KM Reports for verification
     ak_where = where_conditions.replace('ag.', 'ak.')
     cursor.execute(f"""
-        SELECT ak.*, s.nama as nama_km, k.nama_kelas, m.nama_mapel
+        SELECT ak.*, s.nama as nama_km, k.nama_kelas, m.nama_mapel,
+        (
+            SELECT g.nama 
+            FROM jadwal j 
+            JOIN guru g ON j.id_guru = g.id_guru
+            WHERE j.id_kelas = ak.id_kelas 
+              AND j.jam_mulai = ak.jam_mulai
+              AND j.hari = CASE DAYOFWEEK(ak.tanggal)
+                  WHEN 1 THEN 'Minggu'
+                  WHEN 2 THEN 'Senin'
+                  WHEN 3 THEN 'Selasa'
+                  WHEN 4 THEN 'Rabu'
+                  WHEN 5 THEN 'Kamis'
+                  WHEN 6 THEN 'Jumat'
+                  WHEN 7 THEN 'Sabtu'
+              END
+            LIMIT 1
+        ) as nama_guru
         FROM agenda_km ak
         JOIN siswa s ON ak.id_siswa = s.id_siswa
         JOIN kelas k ON ak.id_kelas = k.id_kelas
@@ -1305,10 +1440,10 @@ def export_excel():
     ag_where = "WHERE 1=1"; ab_where = "WHERE 1=1"; params = []
     if start_date: ag_where += " AND ag.tanggal >= %s"; ab_where += " AND a.tanggal >= %s"; params.append(start_date)
     if end_date: ag_where += " AND ag.tanggal <= %s"; ab_where += " AND a.tanggal <= %s"; params.append(end_date)
-    if kelas_id: ag_where += " AND ag.id_kelas = %s"; ab_where += " AND a.id_kelas = %s"; params.append(kelas_id)
+    if kelas_id: ag_where += " AND ag.id_kelas = %s"; ab_where += " AND s.id_kelas = %s"; params.append(kelas_id)
     cursor.execute(f"SELECT ag.tanggal, g.nama as guru, k.nama_kelas as kelas, m.nama_mapel as mapel, ag.jam_ke FROM agenda ag JOIN guru g ON ag.id_guru = g.id_guru JOIN kelas k ON ag.id_kelas = k.id_kelas LEFT JOIN mapel m ON ag.id_mapel = m.id_mapel {ag_where} ORDER BY ag.tanggal DESC", params)
     agenda_data = cursor.fetchall()
-    cursor.execute(f"SELECT s.nama as nama_siswa, s.nis, a.status, a.tanggal, k.nama_kelas as kelas, g.nama as guru FROM absensi a JOIN siswa s ON a.id_siswa = s.id_siswa JOIN kelas k ON a.id_kelas = k.id_kelas JOIN guru g ON a.id_guru = g.id_guru {ab_where} AND a.status IN ('izin', 'sakit', 'alpa') ORDER BY a.tanggal DESC", params)
+    cursor.execute(f"SELECT s.nama as nama_siswa, s.nis, a.status, a.tanggal, k.nama_kelas as kelas, g.nama as guru, COALESCE(ag.created_at, a.created_at) as waktu_input FROM absensi a JOIN siswa s ON a.id_siswa = s.id_siswa JOIN kelas k ON s.id_kelas = k.id_kelas JOIN guru g ON a.id_guru = g.id_guru LEFT JOIN agenda ag ON a.id_agenda = ag.id_agenda {ab_where} AND a.status IN ('izin', 'sakit', 'alpa') ORDER BY a.tanggal DESC", params)
     absensi_data = cursor.fetchall()
     conn.close()
     
@@ -1333,8 +1468,8 @@ def export_pdf():
     ab_where = "WHERE 1=1"; params = []
     if start_date: ab_where += " AND a.tanggal >= %s"; params.append(start_date)
     if end_date: ab_where += " AND a.tanggal <= %s"; params.append(end_date)
-    if kelas_id: ab_where += " AND a.id_kelas = %s"; params.append(kelas_id)
-    cursor.execute(f"SELECT s.nama as nama_siswa, s.nis, a.status, a.tanggal, k.nama_kelas as kelas, g.nama as guru FROM absensi a JOIN siswa s ON a.id_siswa = s.id_siswa JOIN kelas k ON a.id_kelas = k.id_kelas JOIN guru g ON a.id_guru = g.id_guru {ab_where} AND a.status IN ('izin', 'sakit', 'alpa') ORDER BY a.tanggal DESC", params)
+    if kelas_id: ab_where += " AND s.id_kelas = %s"; params.append(kelas_id)
+    cursor.execute(f"SELECT s.nama as nama_siswa, s.nis, a.status, a.tanggal, k.nama_kelas as kelas, g.nama as guru, COALESCE(ag.created_at, a.created_at) as waktu_input FROM absensi a JOIN siswa s ON a.id_siswa = s.id_siswa JOIN kelas k ON s.id_kelas = k.id_kelas JOIN guru g ON a.id_guru = g.id_guru LEFT JOIN agenda ag ON a.id_agenda = ag.id_agenda {ab_where} AND a.status IN ('izin', 'sakit', 'alpa') ORDER BY a.tanggal DESC", params)
     absensi_data = cursor.fetchall(); conn.close()
     
     if not absensi_data:
@@ -1349,7 +1484,7 @@ def export_pdf():
     pdf.set_font("Helvetica", '', 9)
     for row in absensi_data:
         pdf.cell(60, 8, str(row['nama_siswa'])[:30], 1); pdf.cell(30, 8, str(row['kelas']), 1, 0, 'C'); pdf.cell(30, 8, row['tanggal'].strftime('%d/%m/%Y'), 1, 0, 'C'); pdf.cell(25, 8, str(row['status']).upper(), 1, 0, 'C'); pdf.cell(45, 8, str(row['guru'])[:22], 1, 1)
-    return send_file(BytesIO(pdf.output()), download_name=f"laporan_absen_{datetime.now().strftime('%Y%m%d')}.pdf", as_attachment=True)
+    return send_file(BytesIO(pdf.output(dest='S').encode('latin1')), download_name=f"laporan_absen_{datetime.now().strftime('%Y%m%d')}.pdf", as_attachment=True)
 @app.route('/add-agenda', methods=['POST'])
 @login_required
 @guru_required
@@ -1373,6 +1508,14 @@ def add_agenda():
         """, (id_guru, id_kelas, id_mapel, tanggal, jam_mulai, jam_selesai, materi, keterangan))
         
         agenda_id = cursor.lastrowid
+        
+        # Since the teacher is adding their own agenda, they are present today. 
+        # Update any previous KM reports of absence to present for this teacher today.
+        cursor.execute("""
+            UPDATE agenda_km 
+            SET kehadiran_guru = 'hadir'
+            WHERE tanggal = %s AND id_kelas = %s AND id_mapel = %s AND jam_mulai = %s
+        """, (tanggal, id_kelas, id_mapel, jam_mulai))
         
         # Save Absensi
         student_ids = request.form.getlist('id_siswa')
@@ -1431,6 +1574,13 @@ def edit_agenda(id_agenda):
                             INSERT INTO absensi (id_agenda, id_guru, id_kelas, id_mapel, tanggal, id_siswa, status) 
                             VALUES (%s, %s, %s, %s, %s, %s, %s)
                         """, (id_agenda, id_guru, id_kelas, id_mapel, tanggal, sid, status))
+
+        # Update any previous KM reports of absence to present for this teacher today.
+        cursor.execute("""
+            UPDATE agenda_km 
+            SET kehadiran_guru = 'hadir'
+            WHERE tanggal = %s AND id_kelas = %s AND id_mapel = %s AND jam_mulai = %s
+        """, (tanggal, id_kelas, id_mapel, jam_mulai))
 
         conn.commit()
         conn.close()
@@ -1617,7 +1767,15 @@ def add_agenda_km():
         keterangan = request.form.get('keterangan', '')
         
         conn = get_db_connection()
-        cursor = conn.cursor()
+        cursor = conn.cursor(dictionary=True)
+        
+        # Override kehadiran_guru if teacher has already filled agenda
+        cursor.execute("""
+            SELECT id_agenda FROM agenda 
+            WHERE id_kelas = %s AND id_mapel = %s AND tanggal = %s AND jam_mulai = %s
+        """, (id_kelas, id_mapel, tanggal, jam_mulai))
+        if cursor.fetchone():
+            kehadiran_guru = 'hadir'
         cursor.execute("""
             INSERT INTO agenda_km (id_siswa, id_kelas, id_mapel, tanggal, jam_mulai, jam_selesai, kehadiran_guru, materi, keterangan) 
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -1633,6 +1791,20 @@ def add_agenda_km():
                         INSERT INTO absensi (id_siswa, status, id_guru, id_kelas, tanggal, id_mapel, jam_mulai, jam_selesai)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     """, (student_id, status, id_guru, id_kelas, tanggal, id_mapel, jam_mulai, jam_selesai))
+        elif kehadiran_guru == 'hadir':
+            # Get the id_guru for this schedule to update previous absence reports
+            day_names = {'Monday': 'Senin', 'Tuesday': 'Selasa', 'Wednesday': 'Rabu', 'Thursday': 'Kamis', 'Friday': 'Jumat', 'Saturday': 'Sabtu', 'Sunday': 'Minggu'}
+            day_name_val = day_names.get(datetime.strptime(tanggal, '%Y-%m-%d').strftime('%A'), 'Senin')
+            cursor.execute("SELECT id_guru FROM jadwal WHERE id_kelas=%s AND id_mapel=%s AND hari=%s AND jam_mulai=%s", (id_kelas, id_mapel, day_name_val, jam_mulai))
+            jadwal_res = cursor.fetchone()
+            if jadwal_res and jadwal_res.get('id_guru'):
+                # Update any previous KM reports of absence to present for this teacher today
+                cursor.execute("""
+                    UPDATE agenda_km ak
+                    JOIN jadwal j ON ak.id_mapel = j.id_mapel AND ak.id_kelas = j.id_kelas
+                    SET ak.kehadiran_guru = 'hadir'
+                    WHERE ak.tanggal = %s AND j.id_guru = %s AND ak.kehadiran_guru = 'tidak_hadir'
+                """, (tanggal, jadwal_res['id_guru']))
         
         conn.commit()
         conn.close()

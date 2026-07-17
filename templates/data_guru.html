@@ -53,6 +53,7 @@
                             <th>Mata Pelajaran</th>
                             <th>Username</th>
                             <th>Role</th>
+                            <th>Kehadiran</th>
                             <th class="text-center">Aksi</th>
                         </tr>
                     </thead>
@@ -74,6 +75,15 @@
                                 <span class="badge bg-{{ 'primary' if guru.role == 'admin' else 'info' }} bg-opacity-10 text-{{ 'primary' if guru.role == 'admin' else 'info' }} border-0 px-3 py-2 rounded-pill">
                                     {{ guru.role|upper }}
                                 </span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height: 6px; min-width: 60px;">
+                                        <div class="progress-bar bg-{{ 'success' if guru.attendance_rate >= 90 else ('warning' if guru.attendance_rate >= 75 else 'danger') }}" 
+                                             role="progressbar" style="width: {{ guru.attendance_rate }}%"></div>
+                                    </div>
+                                    <span class="fw-bold small">{{ guru.attendance_rate }}%</span>
+                                </div>
                             </td>
                             <td class="text-center">
                                 <div class="d-flex justify-content-center gap-2">

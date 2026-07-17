@@ -20,7 +20,7 @@ def setup():
         cursor.execute("USE db_agenda_guru")
         
         # 3. Read SQL file
-        sql_file = 'db_agenda_guru (4).sql'
+        sql_file = 'db_agenda_guru_updated.sql'
         if not os.path.exists(sql_file):
             print(f"Error: {sql_file} not found.")
             return
@@ -34,9 +34,22 @@ def setup():
         # But for now, let's try to execute it in blocks or just pass it through if possible.
         # Actually, mysql-connector-python's execute doesn't support multiple statements unless explicitly allowed.
         
-        for result in cursor.execute(sql_content, multi=True):
-            if result.with_rows:
-                result.fetchall()
+        current_stmt = []
+        for line in sql_content.split('\n'):
+            # skip comments
+            trimmed = line.strip()
+            if not trimmed or trimmed.startswith('--') or trimmed.startswith('/*') or trimmed.startswith('#'):
+                continue
+            current_stmt.append(line)
+            if trimmed.endswith(';'):
+                stmt = '\n'.join(current_stmt).strip()
+                if stmt:
+                    try:
+                        cursor.execute(stmt)
+                    except Exception as ex:
+                        print(f"Error executing statement: {ex}\nStatement: {stmt[:100]}...")
+                        raise ex
+                current_stmt = []
         
         conn.commit()
         print("Database setup successfully!")

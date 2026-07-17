@@ -549,6 +549,7 @@
     // Dynamic Agenda & Absensi Logic
     const fullJadwal = {{ full_jadwal|tojson|safe }};
     const siswaList = {{ siswa_list|tojson|safe }};
+    const filledAgendas = {{ filled_agendas|tojson|safe }};
     const daysIndo = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
     function getDayFromDateStr() {
@@ -611,9 +612,21 @@
         $('#agendaTabs').removeClass('d-none');
         $('#formAddAgenda button[type="submit"]').prop('disabled', false);
 
-        const availableClasses = fullJadwal.filter(j => 
-            j.hari && j.hari.trim().toLowerCase() === dayName.toLowerCase()
-        );
+        const availableClasses = fullJadwal.filter(j => {
+            const matchesDay = j.hari && j.hari.trim().toLowerCase() === dayName.toLowerCase();
+            if (!matchesDay) return false;
+            
+            // Check if already filled on this date
+            const isAlreadyFilled = filledAgendas.some(fa => {
+                const faMapel = fa.id_mapel ? String(fa.id_mapel) : '';
+                const jMapel = j.id_mapel ? String(j.id_mapel) : '';
+                return String(fa.id_kelas) === String(j.id_kelas) &&
+                       faMapel === jMapel &&
+                       String(fa.jam_mulai) === String(j.jam_mulai) &&
+                       String(fa.tanggal) === String(dateStr);
+            });
+            return !isAlreadyFilled;
+        });
 
         const kelasSelect = $('#add_id_kelas');
         kelasSelect.empty();

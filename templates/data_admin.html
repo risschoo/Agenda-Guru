@@ -44,6 +44,7 @@
                             <th>Nama Lengkap</th>
                             <th>Username</th>
                             <th>Status</th>
+                            <th>Kehadiran</th>
                             <th class="text-center">Aksi</th>
                         </tr>
                     </thead>
@@ -68,6 +69,14 @@
                                     ADMIN
                                 </span>
                                 {% endif %}
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height: 6px; min-width: 60px;">
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: 100%"></div>
+                                    </div>
+                                    <span class="fw-bold small">100.0%</span>
+                                </div>
                             </td>
                             <td class="text-center">
                                 <div class="d-flex justify-content-center gap-2">

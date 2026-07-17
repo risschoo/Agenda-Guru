@@ -23,7 +23,7 @@
 
     <!-- Stats Grid -->
     <div class="row g-4 mb-4">
-        <div class="col-xl-4 col-md-6">
+        <div class="col-xl-3 col-md-6">
             <div class="stat-widget">
                 <div class="stat-icon bg-primary bg-opacity-10 text-primary">
                     <i class="fas fa-book-open"></i>
@@ -34,7 +34,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-xl-4 col-md-6">
+        <div class="col-xl-3 col-md-6">
             <div class="stat-widget">
                 <div class="stat-icon bg-success bg-opacity-10 text-success">
                     <i class="fas fa-user-check"></i>
@@ -45,7 +45,18 @@
                 </div>
             </div>
         </div>
-        <div class="col-xl-4 col-md-12">
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget">
+                <div class="stat-icon bg-info bg-opacity-10 text-info">
+                    <i class="fas fa-chalkboard-teacher"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ teacher_attendance_pct }}%</h3>
+                    <p>Rata Kehadiran Saya</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
             <div class="stat-widget {{ 'border-primary border-top border-4 shadow-sm' if next_schedule else ('bg-light border-0' if is_all_filled else 'border-warning border-top border-4 shadow-sm') }}">
                 <div class="stat-icon {{ 'bg-primary text-white' if next_schedule else ('bg-success text-white' if is_all_filled else 'bg-warning text-white') }}">
                     <i class="fas {{ 'fa-clock' if next_schedule else ('fa-check-double' if is_all_filled else 'fa-exclamation-triangle') }}"></i>
