@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Tetapkan KM - Agenda Guru</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --radius: 16px;
+            --shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f9fafb 0%, #e2e8f0 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+
+        .form-container {
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 2.5rem;
+            width: 100%;
+            max-width: 550px;
+        }
+
+        .form-control,
+        .form-select {
+            border: 2px solid #f1f5f9;
+            border-radius: 12px;
+            padding: 0.8rem 1rem;
+            background-color: #f8fafc;
+            transition: all 0.2s;
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            border-color: var(--primary);
+            background-color: white;
+            box-shadow: 0 0 0 4px rgb(37 99 235 / 0.1);
+            outline: none;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            border: none;
+            border-radius: 12px;
+            padding: 0.8rem;
+            font-weight: 600;
+        }
+
+        .btn-primary:hover {
+            background: #1d4ed8;
+            transform: translateY(-1px);
+        }
+
+        .label-step {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            font-size: 12px;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="form-container">
+        <div class="text-center mb-4">
+            <div class="bg-primary bg-opacity-10 text-primary d-inline-flex p-3 rounded-circle mb-3">
+                <i class="fas fa-user-check fa-2x"></i>
+            </div>
+            <h2 class="fw-bold">Tetapkan KM Baru</h2>
+            <p class="text-muted">Pilih siswa yang akan menjadi penanggung jawab agenda kelas.</p>
+        </div>
+
+        <form method="POST" action="/add-km">
+            <div class="mb-4">
+                <label class="form-label fw-bold small"><span class="label-step">1</span>Pilih Kelas</label>
+                <select id="select_kelas" class="form-select" required onchange="filterStudentsByClass(this.value)">
+                    <option value="" disabled selected>Pilih kelas...</option>
+                    {% for k in available_classes %}
+                    <option value="{{ k.id_kelas }}">{{ k.nama_kelas }}</option>
+                    {% endfor %}
+                </select>
+                {% if not available_classes %}
+                <div class="alert alert-warning mt-2 small p-2 rounded-3 border-0">
+                    <i class="fas fa-exclamation-triangle me-1"></i> Semua kelas sudah memiliki KM.
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-bold small"><span class="label-step">2</span>Pilih Siswa</label>
+                <select name="id_siswa" id="select_siswa" class="form-select" required disabled>
+                    <option value="" disabled selected>Pilih kelas terlebih dahulu...</option>
+                    {% for s in all_siswa %}
+                    <option value="{{ s.id_siswa }}" data-kelas="{{ s.id_kelas }}" style="display: none;">{{ s.nama }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small d-flex justify-content-between">
+                        Username Login
+                        <small class="text-primary" style="cursor: pointer;" onclick="generateUsername()">
+                            <i class="fas fa-magic me-1"></i>Auto
+                        </small>
+                    </label>
+                    <input type="text" class="form-control" name="username" id="username" placeholder="Username"
+                        required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small d-flex justify-content-between">
+                        Password
+                        <small class="text-primary" style="cursor: pointer;" onclick="generatePassword()">
+                            <i class="fas fa-magic me-1"></i>Auto
+                        </small>
+                    </label>
+                    <div class="input-group">
+                        <input type="password" class="form-control border-end-0"
+                            style="border-top-right-radius: 0; border-bottom-right-radius: 0;" name="password"
+                            id="password" placeholder="••••••••" required>
+                        <button class="btn btn-outline-secondary border-start-0 bg-light"
+                            style="border: 2px solid #f1f5f9; border-left: none; border-top-right-radius: 12px; border-bottom-right-radius: 12px;"
+                            type="button" onclick="togglePassword()">
+                            <i class="fas fa-eye" id="toggleIcon"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex gap-3">
+                <a href="/kelola-km" class="btn btn-light w-50"
+                    style="border-radius: 12px; font-weight: 600; padding: 0.8rem;">
+                    Batal
+                </a>
+                <button type="submit" class="btn btn-primary w-50" id="btnSubmitKM" disabled>
+                    <i class="fas fa-save me-2"></i>Simpan KM
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        function togglePassword() {
+            const passInput = document.getElementById('password');
+            const toggleIcon = document.getElementById('toggleIcon');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                toggleIcon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                passInput.type = 'password';
+                toggleIcon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function generateUsername() {
+            const studentSelect = document.getElementById('select_siswa');
+            const selectedText = studentSelect.options[studentSelect.selectedIndex].text;
+
+            if (!selectedText || studentSelect.value === "") {
+                Swal.fire({
+                    title: 'Pilih Siswa!',
+                    text: 'Silakan pilih siswa terlebih dahulu',
+                    icon: 'warning',
+                    confirmButtonColor: '#2563eb'
+                });
+                return;
+            }
+
+            // Get first name only, force Title Case (e.g., RIZQY -> Rizky)
+            let firstName = selectedText.trim().split(' ')[0].toLowerCase();
+            firstName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
+            
+            document.getElementById('username').value = firstName;
+        }
+
+        function generatePassword() {
+            const studentSelect = document.getElementById('select_siswa');
+            const selectedText = studentSelect.options[studentSelect.selectedIndex].text;
+            
+            if (!selectedText || studentSelect.value === "") {
+                Swal.fire({
+                    title: 'Pilih Siswa!',
+                    text: 'Silakan pilih siswa terlebih dahulu',
+                    icon: 'warning',
+                    confirmButtonColor: '#2563eb'
+                });
+                return;
+            }
+            
+            // Force Title Case for password prefix too
+            let firstName = selectedText.trim().split(' ')[0].toLowerCase();
+            firstName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
+            
+            const autoPass = firstName + "123";
+            const passInput = document.getElementById('password');
+            passInput.value = autoPass;
+            
+            // Show password for verification
+            passInput.type = 'text';
+            document.getElementById('toggleIcon').classList.replace('fa-eye', 'fa-eye-slash');
+        }
+
+        function filterStudentsByClass(classId) {
+            const studentSelect = document.getElementById('select_siswa');
+            const options = studentSelect.options;
+            let found = false;
+
+            studentSelect.disabled = false;
+            studentSelect.value = "";
+
+            for (let i = 0; i < options.length; i++) {
+                if (options[i].value === "") continue;
+
+                if (options[i].getAttribute('data-kelas') === classId) {
+                    options[i].style.display = "block";
+                    found = true;
+                } else {
+                    options[i].style.display = "none";
+                }
+            }
+
+            document.getElementById('btnSubmitKM').disabled = !found;
+
+            if (!found) {
+                const opt = document.createElement('option');
+                opt.value = "";
+                opt.disabled = true;
+                opt.selected = true;
+                opt.text = "Tidak ada siswa di kelas ini";
+                studentSelect.appendChild(opt);
+            }
+        }
+    </script>
+</body>
+
+</html>

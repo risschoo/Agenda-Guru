@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Data Admin - Agenda Guru{% endblock %}
+{% block page_title %}Manajemen Data Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+<style>
+    .dataTables_wrapper .dataTables_paginate .paginate_button {
+        padding: 0;
+        margin: 0;
+    }
+    .dataTables_wrapper .dataTables_filter input {
+        border-radius: 20px;
+        padding: 5px 15px;
+        border: 1px solid var(--gray-200);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="card-premium">
+        <div class="card-header-premium">
+            <div class="d-flex align-items-center gap-3">
+                <div class="bg-primary bg-opacity-10 text-primary p-2 rounded">
+                    <i class="fas fa-user-shield"></i>
+                </div>
+                <h5 class="m-0 fw-bold">Daftar Administrator</h5>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/add-admin" class="btn-premium btn-premium-primary">
+                    <i class="fas fa-plus"></i>
+                    <span>Tambah Admin</span>
+                </a>
+            </div>
+        </div>
+        <div class="card-body-premium">
+            <div class="table-responsive">
+                <table class="table table-premium" id="adminTable">
+                    <thead>
+                        <tr>
+                            <th>NIP</th>
+                            <th>Nama Lengkap</th>
+                            <th>Username</th>
+                            <th>Status</th>
+                            <th class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for admin in admins %}
+                        <tr>
+                            <td class="fw-medium text-gray-600">{{ admin.nip }}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <img src="https://ui-avatars.com/api/?name={{ admin.nama }}&background=f1f5f9&color=6366f1" alt="Avatar" class="rounded-circle" width="35">
+                                    <span class="fw-bold">{{ admin.nama }}</span>
+                                </div>
+                            </td>
+                            <td>{{ admin.username }}</td>
+                            <td>
+                                {% if admin.username == 'admin' %}
+                                <span class="badge bg-danger bg-opacity-10 text-danger border-0 px-3 py-2 rounded-pill">
+                                    SUPER ADMIN
+                                </span>
+                                {% else %}
+                                <span class="badge bg-primary bg-opacity-10 text-primary border-0 px-3 py-2 rounded-pill">
+                                    ADMIN
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-2">
+                                    <a href="/edit-guru/{{ admin.id_guru }}" class="btn btn-light btn-sm rounded-circle p-2" title="Edit">
+                                        <i class="fas fa-edit text-info"></i>
+                                    </a>
+                                    {% if admin.username != 'admin' %}
+                                    <button class="btn btn-light btn-sm rounded-circle p-2" title="Hapus" onclick="confirmDelete('{{ admin.id_guru }}', '{{ admin.nama }}')">
+                                        <i class="fas fa-trash text-danger"></i>
+                                    </button>
+                                    <form id="delete-form-{{ admin.id_guru }}" action="/delete-guru/{{ admin.id_guru }}" method="POST" style="display: none;"></form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.7.0.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+<script>
+    $(document).ready(function() {
+        $('#adminTable').DataTable({
+            "language": {
+                "search": "Cari Admin:",
+                "lengthMenu": "Tampilkan _MENU_ data",
+                "info": "Menampilkan _START_ sampai _END_ dari _TOTAL_ admin",
+                "paginate": {
+                    "next": "Berikutnya",
+                    "previous": "Sebelumnya"
+                }
+            },
+            "order": [[1, "asc"]],
+            "dom": '<"d-flex justify-content-between align-items-center mb-3"lf>rt<"d-flex justify-content-between align-items-center mt-3"ip>'
+        });
+    });
+
+    function confirmDelete(id, name) {
+        Swal.fire({
+            title: 'Hapus Data Admin?',
+            text: `Apakah Anda yakin ingin menghapus admin ${name}?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal',
+            reverseButtons: true,
+            customClass: {
+                confirmButton: 'btn-premium btn-premium-primary px-4 me-2',
+                cancelButton: 'btn btn-light px-4'
+            },
+            buttonsStyling: false
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById(`delete-form-${id}`).submit();
+            }
+        });
+    }
+</script>
+{% endblock %}

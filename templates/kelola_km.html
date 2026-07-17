@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Kelola KM - Agenda Guru{% endblock %}
+{% block page_title %}Manajemen Ketua Murid{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+<style>
+    .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0; margin: 0; }
+    .dataTables_wrapper .dataTables_filter input { border-radius: 20px; padding: 5px 15px; border: 1px solid var(--gray-200); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="card-premium">
+        <div class="card-header-premium">
+            <div class="d-flex align-items-center gap-3">
+                <div class="bg-primary bg-opacity-10 text-primary p-2 rounded">
+                    <i class="fas fa-user-check"></i>
+                </div>
+                <h5 class="m-0 fw-bold">Daftar Ketua Murid (KM) Aktif</h5>
+            </div>
+            <a href="{{ url_for('add_km') }}" class="btn-premium btn-premium-primary">
+                <i class="fas fa-plus"></i>
+                <span>Tetapkan KM Baru</span>
+            </a>
+        </div>
+        <div class="card-body-premium">
+            <div class="table-responsive">
+                <table class="table table-premium" id="kmTable">
+                    <thead>
+                        <tr>
+                            <th>Siswa (KM)</th>
+                            <th>Kelas</th>
+                            <th>Username Login</th>
+                            <th class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for km in km_list %}
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <img src="https://ui-avatars.com/api/?name={{ km.nama }}&background=f1f5f9&color=6366f1" alt="Avatar" class="rounded-circle" width="35">
+                                    <div>
+                                        <div class="fw-bold">{{ km.nama }}</div>
+                                        <small class="text-muted">NIS: {{ km.nis }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-info bg-opacity-10 text-info border-0 px-3 py-2 rounded-pill">
+                                    {{ km.nama_kelas }}
+                                </span>
+                            </td>
+                            <td><code>{{ km.username }}</code></td>
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-2">
+                                    <button class="btn btn-light btn-sm rounded-circle p-2" title="Hapus Akses KM" onclick="confirmDeleteKM('{{ km.id_siswa }}', '{{ km.nama }}')">
+                                        <i class="fas fa-trash text-danger"></i>
+                                    </button>
+                                    <form id="delete-form-{{ km.id_siswa }}" action="{{ url_for('delete_km', id_siswa=km.id_siswa) }}" method="POST" style="display: none;"></form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.7.0.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+<script>
+    $(document).ready(function() {
+        $('#kmTable').DataTable({
+            "language": {
+                "search": "Cari KM:",
+                "lengthMenu": "Tampilkan _MENU_",
+                "info": "Menampilkan _TOTAL_ KM aktif",
+                "paginate": { "next": "→", "previous": "←" }
+            },
+            "dom": '<"d-flex justify-content-between align-items-center mb-3"lf>rt<"d-flex justify-content-between align-items-center mt-3"ip>'
+        });
+    });
+
+    function confirmDeleteKM(id, name) {
+        Swal.fire({
+            title: 'Hapus Akses KM?',
+            text: `Apakah Anda yakin ingin menghapus hak akses KM untuk ${name}?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal',
+            buttonsStyling: false,
+            customClass: {
+                confirmButton: 'btn btn-danger rounded-pill px-4 me-2',
+                cancelButton: 'btn btn-light rounded-pill px-4'
+            }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById(`delete-form-${id}`).submit();
+            }
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Agenda Guru</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 2rem 0; /* Add padding for scroll room if needed */
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 450px;
+            padding: 1.5rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+            padding: 2.5rem;
+            animation: slideUp 0.6s ease-out;
+        }
+
+        .logo-circle {
+            width: 70px;
+            height: 70px;
+            background: var(--primary);
+            border-radius: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 2rem;
+            color: white;
+            font-size: 2rem;
+            box-shadow: 0 10px 20px rgba(99, 102, 241, 0.3);
+            transform: rotate(-10deg);
+        }
+
+        .form-control {
+            background: rgba(241, 245, 249, 0.5);
+            border: 2px solid transparent;
+            border-radius: 1rem;
+            padding: 0.75rem 1.25rem;
+            transition: all 0.3s;
+        }
+
+        .form-control:focus {
+            background: white;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .btn-login {
+            background: var(--primary);
+            border: none;
+            border-radius: 1rem;
+            padding: 0.75rem;
+            font-weight: 700;
+            color: white;
+            width: 100%;
+            margin-top: 1.5rem;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-login:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(99, 102, 241, 0.4);
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .bg-shapes div {
+            position: absolute;
+            z-index: -1;
+            border-radius: 50%;
+            filter: blur(60px);
+        }
+
+        .shape-1 { width: 300px; height: 300px; background: rgba(99, 102, 241, 0.2); top: -100px; right: -100px; }
+        .shape-2 { width: 250px; height: 250px; background: rgba(14, 165, 233, 0.2); bottom: -50px; left: -50px; }
+    </style>
+</head>
+<body>
+    <div class="bg-shapes">
+        <div class="shape-1"></div>
+        <div class="shape-2"></div>
+    </div>
+
+    <div class="login-container">
+        <div class="login-card">
+            <div class="logo-circle">
+                <i class="fas fa-graduation-cap"></i>
+            </div>
+            
+            <div class="text-center mb-5">
+                <h2 class="fw-800 m-0 text-dark">Selamat Datang</h2>
+                <p class="text-secondary small mt-2">Silakan masuk ke akun Agenda Guru Anda</p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                {% for category, message in messages %}
+                  <div class="alert alert-danger rounded-3 py-2 px-3 small border-0 mb-4 text-center">
+                    <i class="fas fa-exclamation-circle me-2"></i>{{ message }}
+                  </div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+
+            <form action="/login" method="POST">
+                <div class="mb-4">
+                    <label class="form-label small fw-bold text-gray-600">Username</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-transparent border-0 pe-0"><i class="fas fa-user text-gray-400"></i></span>
+                        <input type="text" name="username" class="form-control" placeholder="Masukkan username" required>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label small fw-bold text-gray-600">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-transparent border-0 pe-0"><i class="fas fa-lock text-gray-400"></i></span>
+                        <input type="password" name="password" id="passwordInput" class="form-control" placeholder="Masukkan password" required>
+                        <button class="btn border-0 bg-transparent text-gray-400" type="button" id="togglePassword">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="remember">
+                        <label class="form-check-label small" for="remember">Ingat saya</label>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-login">MASUK SEKARANG</button>
+            </form>
+
+            <div class="text-center mt-5">
+                <p class="text-secondary small m-0">© 2024 Agenda Guru Digital. All rights reserved.</p>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Prevent back button after logout
+        (function () {
+            window.history.pushState(null, "", window.location.href);
+            window.onpopstate = function () {
+                window.history.pushState(null, "", window.location.href);
+            };
+        })();
+
+        document.getElementById('togglePassword').addEventListener('click', function() {
+            const passwordInput = document.getElementById('passwordInput');
+            const icon = this.querySelector('i');
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                passwordInput.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        });
+    </script>
+</body>
+</html>

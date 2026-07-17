@@ -1,0 +1,425 @@
+{% extends "base.html" %}
+
+{% block title %}Laporan - Agenda Guru{% endblock %}
+{% block page_title %}Laporan & Rekapitulasi{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <!-- Filter Card -->
+    <div class="card-premium mb-4">
+        <div class="card-header-premium">
+            <h5 class="m-0 fw-bold"><i class="fas fa-filter me-2 text-primary"></i>Filter Laporan</h5>
+        </div>
+        <div class="card-body-premium">
+            <form action="/laporan" method="GET" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Jenis Laporan</label>
+                    <select name="type" class="form-select rounded-3">
+                        <option value="kehadiran" {{ 'selected' if request.args.get('type') == 'kehadiran' }}>Rekap Kehadiran</option>
+                        <option value="agenda" {{ 'selected' if request.args.get('type') == 'agenda' }}>Rekap Agenda</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Dari Tanggal</label>
+                    <input type="date" name="start_date" class="form-control rounded-3" value="{{ request.args.get('start_date') }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Sampai Tanggal</label>
+                    <input type="date" name="end_date" class="form-control rounded-3" value="{{ request.args.get('end_date') }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Filter Kelas</label>
+                    <select name="kelas" class="form-select rounded-3">
+                        <option value="">Semua Kelas</option>
+                        {% for k in kelas_list %}
+                        <option value="{{ k.id_kelas }}" {{ 'selected' if request.args.get('kelas') == k.id_kelas|string }}>{{ k.nama_kelas }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 text-end mt-4">
+                    <button type="submit" class="btn-premium btn-premium-primary">
+                        <i class="fas fa-search me-2"></i>Tampilkan Laporan
+                    </button>
+                    <div class="btn-group ms-2">
+                        <a href="/laporan/export-excel?{{ request.query_string.decode() }}" class="btn btn-success rounded-start-pill px-4 fw-bold shadow-sm">
+                            <i class="fas fa-file-excel me-2"></i>Export Excel
+                        </a>
+                        <a href="/laporan/export-pdf?{{ request.query_string.decode() }}" class="btn btn-danger rounded-end-pill px-4 fw-bold shadow-sm">
+                            <i class="fas fa-file-pdf me-2"></i>Export PDF
+                        </a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="bg-white p-4 rounded-4 shadow-sm border-start border-primary border-4">
+                <small class="text-gray-500 fw-bold d-block mb-1">TOTAL AGENDA</small>
+                <h2 class="m-0 fw-800">{{ stats.total_agenda }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="bg-white p-4 rounded-4 shadow-sm border-start border-success border-4">
+                <small class="text-gray-500 fw-bold d-block mb-1">TOTAL HADIR</small>
+                <h2 class="m-0 fw-800 text-success">{{ stats.hadir }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="bg-white p-4 rounded-4 shadow-sm border-start border-warning border-4">
+                <small class="text-gray-500 fw-bold d-block mb-1">TOTAL IZIN/SAKIT</small>
+                <h2 class="m-0 fw-800 text-warning">{{ stats.izin + stats.sakit }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="bg-white p-4 rounded-4 shadow-sm border-start border-danger border-4">
+                <small class="text-gray-500 fw-bold d-block mb-1">TOTAL ALPA</small>
+                <h2 class="m-0 fw-800 text-danger">{{ stats.alpa }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- Absent Students Details -->
+    <div class="card-premium mb-4">
+        <div class="card-header-premium">
+            <h5 class="m-0 fw-bold"><i class="fas fa-user-times me-2 text-primary"></i>Daftar Siswa Tidak Hadir (Izin/Sakit/Alpa)</h5>
+        </div>
+        <div class="card-body-premium">
+            <div class="table-responsive">
+                <table class="table table-premium align-middle">
+                    <thead class="bg-light">
+                        <tr>
+                            <th>Siswa</th>
+                            <th>Kelas</th>
+                            <th>Tanggal</th>
+                            <th>Status</th>
+                            <th>Guru Pengajar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in absent_students %}
+                        <tr>
+                            <td>
+                                <div class="fw-bold">{{ s.nama_siswa }}</div>
+                                <small class="text-muted">NIS: {{ s.nis }}</small>
+                            </td>
+                            <td>{{ s.kelas }}</td>
+                            <td>{{ s.tanggal.strftime('%d/%m/%Y') }}</td>
+                            <td>
+                                <span class="badge bg-{{ 'warning' if s.status in ['izin', 'sakit'] else 'danger' }} bg-opacity-10 text-{{ 'warning' if s.status in ['izin', 'sakit'] else 'danger' }} px-3 py-2 rounded-pill">
+                                    {{ s.status|upper }}
+                                </span>
+                            </td>
+                            <td>{{ s.guru }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">Tidak ada data siswa tidak hadir pada periode ini.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- KM Reports (Verification) -->
+    <div class="card-premium mb-4 mt-4">
+        <div class="card-header-premium d-flex justify-content-between align-items-center">
+            <h5 class="m-0 fw-bold"><i class="fas fa-check-double me-2 text-primary"></i>Verifikasi Agenda dari KM (Ketua Murid)</h5>
+            <span class="badge bg-primary px-3 rounded-pill">Total: {{ km_reports|length }}</span>
+        </div>
+        <div class="card-body-premium">
+            <div class="table-responsive">
+                <table class="table table-premium align-middle">
+                    <thead class="bg-light">
+                        <tr>
+                            <th>KM Pelapor</th>
+                            <th>Kelas</th>
+                            <th>Mapel & Waktu</th>
+                            <th>Status Kehadiran Guru</th>
+                            <th>Materi (Versi Siswa)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in km_reports %}
+                        <tr>
+                            <td>
+                                <div class="fw-bold">{{ r.nama_km }}</div>
+                                <small class="text-muted">{{ r.tanggal.strftime('%d/%m/%Y') }}</small>
+                            </td>
+                            <td>{{ r.nama_kelas }}</td>
+                            <td>
+                                <div class="fw-bold">{{ r.nama_mapel }}</div>
+                                <small class="text-primary">{{ r.jam_mulai|format_time }} - {{ r.jam_selesai|format_time }}</small>
+                            </td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if r.kehadiran_guru == 'hadir' else ('warning' if r.kehadiran_guru == 'terlambat' else 'danger') }} bg-opacity-10 text-{{ 'success' if r.kehadiran_guru == 'hadir' else ('warning' if r.kehadiran_guru == 'terlambat' else 'danger') }} px-3 py-2 rounded-pill">
+                                    {{ r.kehadiran_guru|upper }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="small text-truncate" style="max-width: 300px;" title="{{ r.materi }}">
+                                    {{ r.materi }}
+                                </div>
+                                {% if r.keterangan %}
+                                <div class="text-muted extra-small">Ket: {{ r.keterangan }}</div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">Belum ada laporan agenda dari KM untuk periode ini.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Table (Overview) -->
+    <div class="card-premium">
+        <div class="card-header-premium">
+            <h5 class="m-0 fw-bold">Ringkasan Agenda Pembelajaran</h5>
+        </div>
+        <div class="card-body-premium">
+            <div class="table-responsive">
+                <table class="table table-premium">
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Guru</th>
+                            <th>Kelas</th>
+                            <th>Mapel</th>
+                            <th>Waktu</th>
+                            <th class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in report_data %}
+                        <tr>
+                            <td class="fw-bold">{{ row.tanggal.strftime('%d/%m/%Y') if row.tanggal else '-' }}</td>
+                            <td>{{ row.guru }}</td>
+                            <td>{{ row.kelas }}</td>
+                            <td>{{ row.mapel or '-' }}</td>
+                            <td>
+                                <span class="badge bg-light text-primary border-0">{{ row.jam_mulai|format_time }} - {{ row.jam_selesai|format_time }}</span>
+                            </td>
+                            <td class="text-center">
+                                <button class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-detail-agenda" 
+                                        data-guru="{{ row.guru }}"
+                                        data-tanggal="{{ row.tanggal.isoformat() if row.tanggal else '' }}"
+                                        data-kelas="{{ row.kelas }}"
+                                        data-mapel="{{ row.mapel or '-' }}"
+                                        data-waktu="{{ row.jam_mulai|format_time }} - {{ row.jam_selesai|format_time }}"
+                                        data-jam-ke="{{ row.jam_ke or '-' }}"
+                                        data-materi="{{ row.materi or '-' }}"
+                                        data-ket="{{ row.keterangan or '-' }}"
+                                        data-id="{{ row.id_agenda }}"
+                                        onclick="showAgendaDetail(this)"
+                                        title="Lihat Detail">
+                                    <i class="fas fa-eye me-1"></i> Detail
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center py-5 text-muted">
+                                Silakan gunakan filter untuk menampilkan data laporan.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal Detail Agenda -->
+<div class="modal fade" id="modalDetailAgenda" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold text-primary"><i class="fas fa-info-circle me-2"></i>Detail Agenda Pembelajaran</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Tabs Navigation -->
+                <ul class="nav nav-pills nav-fill bg-light p-2 rounded-pill mb-4" id="agendaTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active rounded-pill fw-bold" id="info-tab" data-bs-toggle="tab" data-bs-target="#info-pane" type="button" role="tab">
+                            <i class="fas fa-file-alt me-2"></i>1. Info Agenda
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link rounded-pill fw-bold" id="absensi-tab" data-bs-toggle="tab" data-bs-target="#absensi-pane" type="button" role="tab">
+                            <i class="fas fa-users me-2"></i>2. Absensi Siswa
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content" id="agendaTabContent">
+                    <!-- Tab 1: Info Agenda -->
+                    <div class="tab-pane fade show active" id="info-pane" role="tabpanel" tabindex="0">
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <label class="small fw-bold text-muted mb-2">GURU PENGAJAR</label>
+                                <div class="bg-light p-3 rounded-3 fw-bold fs-6" id="detailGuru">-</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="small fw-bold text-muted mb-2">MATA PELAJARAN</label>
+                                <div class="bg-light p-3 rounded-3 fw-bold fs-6" id="detailMapel">-</div>
+                            </div>
+                            <div class="col-md-8">
+                                <label class="small fw-bold text-muted mb-2">WAKTU PELAKSANAAN</label>
+                                <div class="bg-light p-3 rounded-3 d-flex justify-content-between align-items-center">
+                                    <span class="fw-bold text-primary fs-5" id="detailWaktu">00:00 - 00:00</span>
+                                    <span class="badge bg-primary rounded-pill px-3 py-2" id="detailJamKe">Jam Ke -</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="small fw-bold text-muted mb-2 text-end d-block">TANGGAL</label>
+                                <div class="text-end fw-bold fs-5" id="detailTanggal">-</div>
+                            </div>
+                            <div class="col-12">
+                                <div class="card border-0 bg-primary bg-opacity-10 rounded-4">
+                                    <div class="card-body p-4">
+                                        <label class="small fw-bold text-primary mb-2"><i class="fas fa-book-open me-1"></i> MATERI PEMBELAJARAN</label>
+                                        <div class="fw-bold text-dark fs-5 mb-0" id="detailMateri">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12" id="detailKeteranganContainer">
+                                <label class="small fw-bold text-muted mb-1">KETERANGAN</label>
+                                <p class="text-muted mb-0" id="detailKeterangan">-</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 2: Absensi Siswa -->
+                    <div class="tab-pane fade" id="absensi-pane" role="tabpanel" tabindex="0">
+                        <div class="table-responsive" style="max-height: 400px;">
+                            <table class="table table-hover align-middle">
+                                <thead class="sticky-top bg-white">
+                                    <tr>
+                                        <th class="border-0 pb-3">Siswa</th>
+                                        <th class="border-0 pb-3 text-center">Status Kehadiran</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="absensiListContainer">
+                                    <tr>
+                                        <td colspan="2" class="text-center py-5">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Loading...</span>
+                                            </div>
+                                            <p class="mt-2 text-muted">Memuat data absensi...</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 p-4 pt-0">
+                <button type="button" class="btn btn-light rounded-pill px-5 py-2 fw-bold" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function showAgendaDetail(btn) {
+        const data = btn.dataset;
+        
+        // Reset Tabs
+        const firstTabEl = document.querySelector('#agendaTab button[id="info-tab"]');
+        const firstTab = new bootstrap.Tab(firstTabEl);
+        firstTab.show();
+
+        // Format Tanggal
+        let formattedDate = '-';
+        if (data.tanggal) {
+            const date = new Date(data.tanggal);
+            formattedDate = date.toLocaleDateString('id-ID', { 
+                year: 'numeric', 
+                month: 'short', 
+                day: 'numeric' 
+            });
+        }
+
+        // Set Basic Info
+        document.getElementById('detailGuru').textContent = data.guru;
+        document.getElementById('detailTanggal').textContent = formattedDate;
+        document.getElementById('detailMapel').textContent = data.mapel;
+        document.getElementById('detailWaktu').textContent = data.waktu;
+        document.getElementById('detailJamKe').textContent = `Jam Ke ${data.jamKe}`;
+        document.getElementById('detailMateri').textContent = data.materi;
+        
+        const ket = data.ket;
+        document.getElementById('detailKeterangan').textContent = ket;
+        document.getElementById('detailKeteranganContainer').style.display = (ket === '-' || !ket) ? 'none' : 'block';
+
+        // Clear and show loading for attendance
+        const container = document.getElementById('absensiListContainer');
+        container.innerHTML = `
+            <tr>
+                <td colspan="2" class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2 text-muted">Memuat data absensi...</p>
+                </td>
+            </tr>
+        `;
+
+        // Fetch Attendance via API
+        fetch(`/api/agenda-detail/${data.id}`)
+            .then(response => response.json())
+            .then(res => {
+                if (!res.students || res.students.length === 0) {
+                    container.innerHTML = '<tr><td colspan="2" class="text-center py-4 text-muted">Tidak ada data absensi untuk agenda ini.</td></tr>';
+                    return;
+                }
+
+                let html = '';
+                res.students.forEach(s => {
+                    let badgeClass = 'bg-success';
+                    let statusText = s.status || 'hadir';
+                    if (statusText === 'izin' || statusText === 'sakit') badgeClass = 'bg-warning';
+                    if (statusText === 'alpa') badgeClass = 'bg-danger';
+
+                    html += `
+                        <tr>
+                            <td>
+                                <div class="fw-bold">${s.nama}</div>
+                                <small class="text-muted">NIS: ${s.nis}</small>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge ${badgeClass} bg-opacity-10 text-${badgeClass.replace('bg-', '')} px-4 py-2 rounded-pill text-uppercase" style="min-width: 100px;">
+                                    ${statusText}
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                });
+                container.innerHTML = html;
+            })
+            .catch(err => {
+                console.error(err);
+                container.innerHTML = '<tr><td colspan="2" class="text-center py-4 text-danger">Gagal memuat data absensi.</td></tr>';
+            });
+
+        // Show Modal
+        const modalElement = document.getElementById('modalDetailAgenda');
+        const modal = bootstrap.Modal.getInstance(modalElement) || new bootstrap.Modal(modalElement);
+        modal.show();
+    }
+</script>
+{% endblock %}

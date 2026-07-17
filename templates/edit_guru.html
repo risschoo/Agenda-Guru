@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Guru - Agenda Guru{% endblock %}
+{% block page_title %}Edit Data Pengajar{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="row justify-content-center">
+        <div class="col-xl-6 col-lg-8">
+            <div class="card-premium shadow-lg border-0">
+                <div class="card-header-premium bg-primary text-white py-4 d-flex justify-content-between align-items-center">
+                    <h5 class="m-0 fw-bold"><i class="fas fa-edit me-2"></i>Form Edit Guru</h5>
+                    {% set back_url = url_for('data_admin' if guru.role == 'admin' else 'data_guru') %}
+                    <a href="{{ back_url }}" class="btn btn-light btn-sm rounded-pill px-3">
+                        <i class="fas fa-arrow-left me-1"></i> Kembali
+                    </a>
+                </div>
+                <div class="card-body-premium p-4">
+                    <form method="POST" class="needs-validation" novalidate>
+                        <!-- Identitas Section -->
+                        <div class="section-title mb-4 pb-2 border-bottom">
+                            <h6 class="fw-bold text-primary m-0">Identitas Pengajar</h6>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-12">
+                                <label class="form-label fw-bold small text-muted">NAMA LENGKAP</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-0"><i class="fas fa-user text-primary"></i></span>
+                                    <input type="text" class="form-control bg-light border-0 p-3" name="nama" value="{{ guru.nama }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label fw-bold small text-muted">NIP / IDENTITAS</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-0"><i class="fas fa-id-card text-primary"></i></span>
+                                    <input type="text" class="form-control bg-light border-0 p-3" name="nip" value="{{ guru.nip }}" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Akun Section -->
+                        <div class="section-title mb-4 pb-2 border-bottom">
+                            <h6 class="fw-bold text-primary m-0">Informasi Akun & Akses</h6>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-muted">USERNAME</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-0"><i class="fas fa-at text-primary"></i></span>
+                                    <input type="text" class="form-control bg-light border-0 p-3" name="username" value="{{ guru.username }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-muted">ROLE / HAK AKSES</label>
+                                <select class="form-select bg-light border-0 p-3" name="role" id="roleSelect" required>
+                                    {% set role_guru = 'selected' if guru.role == 'guru' else '' %}
+                                    {% set role_admin = 'selected' if guru.role == 'admin' else '' %}
+                                    <option value="guru" {{ role_guru }}>Guru</option>
+                                    <option value="admin" {{ role_admin }}>Admin</option>
+                                </select>
+                            </div>
+
+                            <div class="col-12 {{ 'd-none' if guru.role == 'admin' else '' }}" id="mapelContainer">
+                                <label class="form-label fw-bold small text-muted">MATA PELAJARAN UTAMA</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-0"><i class="fas fa-book text-primary"></i></span>
+                                    <select class="form-select bg-light border-0 p-3" name="id_mapel">
+                                        <option value="">-- Pilih Mata Pelajaran (Opsional) --</option>
+                                        {% for mapel in mapel_list %}
+                                            {% set sel = 'selected' if guru.id_mapel == mapel.id_mapel else '' %}
+                                            <option value="{{ mapel.id_mapel }}" {{ sel }}>{{ mapel.nama_mapel }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <small class="text-muted mt-1 d-block">Mata pelajaran utama yang diampu guru ini.</small>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-bold small text-muted">GANTI PASSWORD</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-0"><i class="fas fa-lock text-primary"></i></span>
+                                    <input type="password" class="form-control bg-light border-0 p-3" name="password" placeholder="Kosongkan jika tidak ingin mengubah password">
+                                </div>
+                                <div class="alert alert-info mt-2 p-2 border-0 rounded-3" style="font-size: 0.8rem;">
+                                    <i class="fas fa-info-circle me-1"></i> Kosongkan kolom ini jika tidak ingin memperbarui password.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2">
+                            <button type="submit" class="btn btn-primary w-100 rounded-pill py-3 fw-bold shadow-sm">
+                                <i class="fas fa-save me-2"></i>SIMPAN PERUBAHAN
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('roleSelect').addEventListener('change', function () {
+        const mapelContainer = document.getElementById('mapelContainer');
+        if (this.value === 'admin') {
+            mapelContainer.classList.add('d-none');
+        } else {
+            mapelContainer.classList.remove('d-none');
+        }
+    });
+
+    (function () {
+        'use strict'
+        var forms = document.querySelectorAll('.needs-validation')
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+</script>
+{% endblock %}

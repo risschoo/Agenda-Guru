@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Agenda Guru{% endblock %}
+{% block page_title %}Dashboard Admin{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <!-- Stats Grid -->
+    <div class="row g-4 mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="fas fa-chalkboard-teacher"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ stats.guru }}</h3>
+                    <p>Total Guru</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('students-tab')">
+                <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="fas fa-user-clock"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ stats.absent }}</h3>
+                    <p>Siswa Tidak Hadir</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget cursor-pointer" data-bs-toggle="modal" data-bs-target="#detailedStatsModal" onclick="showTab('filled-tab')">
+                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="fas fa-book"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ stats.agenda }}</h3>
+                    <p>Agenda Hari Ini</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-widget">
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="fas fa-user-graduate"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ stats.siswa }}</h3>
+                    <p>Total Siswa</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Chart Section -->
+        <div class="col-xl-8">
+            <div class="card-premium h-100 shadow-sm border-0">
+                <div class="card-header-premium bg-white py-4 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="m-0 fw-bold text-dark"><i class="fas fa-chart-bar me-2 text-primary"></i>Statistik Kehadiran</h5>
+                        <small class="text-muted">Persentase kehadiran siswa per bulan</small>
+                    </div>
+                    <form action="/dashboard" method="GET" class="d-flex gap-2">
+                        <select name="chart_kelas" class="form-select form-select-sm rounded-pill px-3" onchange="this.form.submit()">
+                            <option value="">Semua Kelas</option>
+                            {% for k in kelas_list %}
+                            <option value="{{ k.id_kelas }}" {{ 'selected' if request.args.get('chart_kelas') == k.id_kelas|string }}>{{ k.nama_kelas }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                </div>
+                <div class="card-body-premium">
+                    <div style="height: 350px;">
+                        <canvas id="attendanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activities -->
+        <div class="col-xl-4">
+            <div class="card-premium h-100">
+                <div class="card-header-premium">
+                    <h5 class="m-0 fw-bold">Aktivitas Terbaru</h5>
+                </div>
+                <div class="card-body-premium p-0">
+                    <div class="list-group list-group-flush">
+                        {% for activity in activities %}
+                        <div class="list-group-item p-3 border-0 border-bottom">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="bg-light p-2 rounded">
+                                    <i class="fas fa-circle text-{{ 'success' if activity.status == 'hadir' else 'warning' if activity.status == 'izin' else 'danger' if activity.status == 'alpa' else 'info' }}" style="font-size: 0.5rem;"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="m-0 fw-bold">{{ activity.guru }}</h6>
+                                    <small class="text-gray-500">{{ activity.mapel }} - {{ activity.kelas }} ({{ activity.jam_mulai|format_time }} - {{ activity.jam_selesai|format_time }})</small>
+                                </div>
+                                <span class="badge bg-{{ 'success' if activity.status == 'hadir' else 'warning' if activity.status == 'izin' else 'danger' if activity.status == 'alpa' else 'info' }} bg-opacity-10 text-{{ 'success' if activity.status == 'hadir' else 'warning' if activity.status == 'izin' else 'danger' if activity.status == 'alpa' else 'info' }} border-0">
+                                    {{ activity.status|title or 'Scheduled' }}
+                                </span>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="p-5 text-center text-muted">
+                            <i class="fas fa-inbox d-block mb-3" style="font-size: 2rem;"></i>
+                            <p>Tidak ada aktivitas hari ini</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent border-0 p-3 text-center">
+                    <a href="/agenda" class="text-primary text-decoration-none fw-bold small">Lihat Semua Agenda <i class="fas fa-arrow-right ms-1"></i></a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Attendance Pct Widget -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card-premium bg-primary text-white p-4">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <h4 class="fw-bold">Rata-rata Kehadiran Bulan Ini</h4>
+                        <p class="m-0 opacity-75">Performa kehadiran siswa sedang dalam kondisi {{ 'stabil' if attendance_pct > 85 else 'perhatian' }}.</p>
+                    </div>
+                    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                        <h1 class="display-4 fw-800 m-0">{{ attendance_pct }}%</h1>
+                        <small class="opacity-75">Target: 95%</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Stats Modal -->
+<div class="modal fade" id="detailedStatsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-0 p-4">
+                <h5 class="modal-title fw-bold">Detail Status Agenda & Kehadiran Hari Ini</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 pt-0">
+                <ul class="nav nav-pills mb-4 gap-2 bg-light p-2 rounded-4" id="statsTabs" role="tablist">
+                    <li class="nav-item flex-fill" role="presentation">
+                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="students-tab" data-bs-toggle="tab" data-bs-target="#students-pane" type="button" role="tab">
+                            <i class="fas fa-user-graduate me-2"></i>Siswa Absen ({{ detailed_stats.students_absent|length }})
+                        </button>
+                    </li>
+                    <li class="nav-item flex-fill" role="presentation">
+                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="filled-tab" data-bs-toggle="tab" data-bs-target="#filled-pane" type="button" role="tab">
+                            <i class="fas fa-check-circle me-2"></i>Guru Mengisi ({{ detailed_stats.teachers_filled|length }})
+                        </button>
+                    </li>
+                    <li class="nav-item flex-fill" role="presentation">
+                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="unfilled-tab" data-bs-toggle="tab" data-bs-target="#unfilled-pane" type="button" role="tab">
+                            <i class="fas fa-clock me-2"></i>Belum Mengisi ({{ detailed_stats.teachers_not_filled|length }})
+                        </button>
+                    </li>
+                    <li class="nav-item flex-fill" role="presentation">
+                        <button class="nav-link rounded-pill w-100 fw-bold py-2" id="absent-tab" data-bs-toggle="tab" data-bs-target="#absent-pane" type="button" role="tab">
+                            <i class="fas fa-user-times me-2"></i>Guru Absen ({{ detailed_stats.teachers_absent|length }})
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <!-- Students Absent -->
+                    <div class="tab-pane fade show active" id="students-pane" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th>Nama Siswa</th>
+                                        <th>Kelas</th>
+                                        <th>Mata Pelajaran</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for s in detailed_stats.students_absent %}
+                                    <tr>
+                                        <td class="fw-bold">{{ s.siswa }}</td>
+                                        <td><span class="badge bg-secondary bg-opacity-10 text-secondary">{{ s.kelas }}</span></td>
+                                        <td>{{ s.mapel }}</td>
+                                        <td>
+                                            <span class="badge bg-{{ 'info' if s.status == 'sakit' else 'warning' if s.status == 'izin' else 'danger' }} rounded-pill">
+                                                {{ s.status|upper }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr><td colspan="4" class="text-center py-4 text-muted">Semua siswa hadir hari ini.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Teachers Filled -->
+                    <div class="tab-pane fade" id="filled-pane" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th>Nama Guru</th>
+                                        <th>Mata Pelajaran</th>
+                                        <th>Kelas</th>
+                                        <th>Waktu</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for g in detailed_stats.teachers_filled %}
+                                    <tr>
+                                        <td class="fw-bold">{{ g.guru }}</td>
+                                        <td>{{ g.mapel }}</td>
+                                        <td>{{ g.kelas }}</td>
+                                        <td class="text-primary fw-bold">{{ g.jam_mulai|format_time }} - {{ g.jam_selesai|format_time }}</td>
+                                    </tr>
+                                    {% else %}
+                                    <tr><td colspan="4" class="text-center py-4 text-muted">Belum ada guru yang mengisi agenda.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Teachers Not Filled -->
+                    <div class="tab-pane fade" id="unfilled-pane" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th>Nama Guru</th>
+                                        <th>Mata Pelajaran</th>
+                                        <th>Kelas</th>
+                                        <th>Jadwal Waktu</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for g in detailed_stats.teachers_not_filled %}
+                                    <tr>
+                                        <td class="fw-bold">{{ g.guru }}</td>
+                                        <td>{{ g.mapel }}</td>
+                                        <td>{{ g.kelas }}</td>
+                                        <td class="text-warning fw-bold">{{ g.jam_mulai|format_time }} - {{ g.jam_selesai|format_time }}</td>
+                                    </tr>
+                                    {% else %}
+                                    <tr><td colspan="4" class="text-center py-4 text-muted">Semua guru sudah mengisi agenda atau tidak ada jadwal.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Teachers Absent -->
+                    <div class="tab-pane fade" id="absent-pane" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th>Nama Guru</th>
+                                        <th>Mata Pelajaran</th>
+                                        <th>Kelas</th>
+                                        <th>Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for g in detailed_stats.teachers_absent %}
+                                    <tr>
+                                        <td class="fw-bold">{{ g.guru }}</td>
+                                        <td>{{ g.mapel }}</td>
+                                        <td>{{ g.kelas }}</td>
+                                        <td>
+                                            <span class="badge bg-danger rounded-pill px-3">{{ g.kehadiran_guru|upper }}</span>
+                                            <div class="extra-small text-muted mt-1">{{ g.jam_mulai|format_time }} - {{ g.jam_selesai|format_time }}</div>
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr><td colspan="4" class="text-center py-4 text-muted">Tidak ada laporan guru absen hari ini.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 p-4">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .cursor-pointer { cursor: pointer; transition: transform 0.2s; }
+    .cursor-pointer:hover { transform: translateY(-5px); }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    function showTab(tabId) {
+        const tabEl = document.querySelector('#' + tabId);
+        if (tabEl) {
+            const tab = bootstrap.Tab.getOrCreateInstance(tabEl);
+            tab.show();
+        }
+    }
+
+    const chartData = {{ chart_data|tojson|safe }};
+    if (chartData && chartData.length > 0) {
+        const ctx = document.getElementById('attendanceChart').getContext('2d');
+        
+        // Gradient for bars
+        const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+        gradient.addColorStop(0, '#6366f1');
+        gradient.addColorStop(1, '#818cf8');
+
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: chartData.map(d => {
+                    const date = new Date(d.bulan + '-01');
+                    return date.toLocaleDateString('id', { month: 'short', year: '2-digit' });
+                }),
+                datasets: [{
+                    label: 'Kehadiran (%)',
+                    data: chartData.map(d => Math.round((d.hadir / d.total_agenda) * 100) || 0),
+                    backgroundColor: gradient,
+                    borderRadius: 10,
+                    borderSkipped: false,
+                    barThickness: 40
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#0f172a',
+                        padding: 12,
+                        cornerRadius: 8,
+                        titleFont: { size: 14, weight: 'bold' }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        grid: { borderDash: [5, 5], color: '#e2e8f0' },
+                        ticks: { stepSize: 20, color: '#64748b' }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#64748b' }
+                    }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,747 @@
+{% extends "base.html" %}
+
+{% block title %}Agenda - Agenda Guru{% endblock %}
+{% block page_title %}Agenda Pembelajaran{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+<style>
+    .agenda-card {
+        border-left: 4px solid var(--primary);
+    }
+    .jam-badge {
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: var(--gray-100);
+        font-weight: bold;
+        color: var(--primary);
+    }
+    .btn-xs-custom {
+        padding: 2px 8px;
+        font-size: 11px;
+        border-radius: 8px;
+        font-weight: bold;
+    }
+    /* Ensure modal body is scrollable while footer stays fixed */
+    .modal-dialog-scrollable .modal-body {
+        max-height: 65vh;
+        overflow-y: auto;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <!-- Action Bar -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="btn-group shadow-sm rounded-pill p-1 bg-white">
+            <button class="btn btn-primary rounded-pill px-4" id="viewList">
+                <i class="fas fa-list me-2"></i>List View
+            </button>
+            <button class="btn btn-light rounded-pill px-4" id="viewCards">
+                <i class="fas fa-th me-2"></i>Grid View
+            </button>
+        </div>
+        <button class="btn-premium btn-premium-primary" data-bs-toggle="modal" data-bs-target="#addAgendaModal">
+            <i class="fas fa-plus"></i>
+            <span>Catat Agenda Baru</span>
+        </button>
+    </div>
+
+    <!-- Agenda Table (List View) -->
+    <div class="card-premium" id="listView">
+        <div class="card-body-premium">
+            <div class="table-responsive">
+                <table class="table table-premium" id="agendaTable">
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Guru</th>
+                            <th>Mata Pelajaran</th>
+                            <th>Kelas</th>
+                            <th>Waktu</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for agenda in agendas %}
+                        <tr>
+                            <td>
+                                <div class="fw-bold">{{ agenda.tanggal.strftime('%d %b %Y') if agenda.tanggal else 'N/A' }}</div>
+                            </td>
+                            <td>{{ agenda.guru }}</td>
+                            <td>
+                                <span class="fw-medium">{{ agenda.mapel }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary bg-opacity-10 text-secondary border-0 px-3 py-2 rounded-pill">
+                                    {{ agenda.kelas }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="small fw-bold text-primary">{{ agenda.jam_mulai|format_time }} - {{ agenda.jam_selesai|format_time }}</div>
+                            </td>
+                            <td>
+                                <button class="btn btn-light btn-sm rounded-circle p-2" title="Detail" data-bs-toggle="modal" data-bs-target="#detailModal{{ agenda.id_agenda }}">
+                                    <i class="fas fa-eye text-primary"></i>
+                                </button>
+                                <button class="btn btn-light btn-sm rounded-circle p-2" onclick="confirmDelete('{{ agenda.id_agenda }}')">
+                                    <i class="fas fa-trash text-danger"></i>
+                                </button>
+                                <form id="delete-form-{{ agenda.id_agenda }}" action="/delete-agenda/{{ agenda.id_agenda }}" method="POST" style="display: none;"></form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Agenda Grid (Grid View) -->
+    <div id="gridView" class="d-none">
+        <div class="row g-4">
+            {% for agenda in agendas %}
+            <div class="col-xl-4 col-md-6">
+                <div class="card-premium h-100 agenda-card position-relative overflow-hidden">
+                    <div class="card-body-premium p-4">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div class="bg-primary bg-opacity-10 text-primary px-3 py-1 rounded-pill small fw-bold">
+                                {{ agenda.jam_mulai|format_time }} - {{ agenda.jam_selesai|format_time }}
+                            </div>
+                            <div class="text-gray-400 small">
+                                <i class="far fa-calendar-alt me-1"></i>
+                                {{ agenda.tanggal.strftime('%d %b %Y') if agenda.tanggal else 'N/A' }}
+                            </div>
+                        </div>
+                        <h5 class="fw-bold mb-1">{{ agenda.mapel }}</h5>
+                        <div class="text-primary fw-medium mb-3">{{ agenda.kelas }}</div>
+                        
+                        <div class="bg-gray-50 rounded-3 p-3 mb-3">
+                            <small class="text-gray-500 d-block mb-1 fw-bold">Materi:</small>
+                            <p class="m-0 text-sm line-clamp-2" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                {{ agenda.materi or 'Tidak ada detail materi' }}
+                            </p>
+                        </div>
+
+                        <div class="d-flex gap-2 justify-content-end">
+                            <button class="btn btn-light btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#detailModal{{ agenda.id_agenda }}">
+                                <i class="fas fa-expand-alt me-1"></i> Detail
+                            </button>
+                            <button class="btn btn-light-danger btn-sm rounded-circle p-2" onclick="confirmDelete('{{ agenda.id_agenda }}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+    {% for agenda in agendas %}
+    <!-- Detail Modal -->
+    <div class="modal fade" id="detailModal{{ agenda.id_agenda }}" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <div class="modal-header border-0 p-4">
+                    <h5 class="modal-title fw-bold">Detail Agenda Pembelajaran</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4 pt-0">
+                    <!-- Nav Tabs for Detail -->
+                    <ul class="nav nav-pills mb-4 gap-2 bg-light p-2 rounded-4" id="detailTabs{{ agenda.id_agenda }}" role="tablist">
+                        <li class="nav-item flex-fill text-center" role="presentation">
+                            <button class="nav-link active rounded-pill w-100 fw-bold" id="detail-info-tab-{{ agenda.id_agenda }}" data-bs-toggle="tab" data-bs-target="#detail-info-pane-{{ agenda.id_agenda }}" type="button" role="tab">1. Info Agenda</button>
+                        </li>
+                        <li class="nav-item flex-fill text-center" role="presentation">
+                            <button class="nav-link rounded-pill w-100 fw-bold" id="detail-absensi-tab-{{ agenda.id_agenda }}" data-bs-toggle="tab" data-bs-target="#detail-absensi-pane-{{ agenda.id_agenda }}" type="button" role="tab">2. Absensi Siswa</button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <!-- Tab Detail Info -->
+                        <div class="tab-pane fade show active" id="detail-info-pane-{{ agenda.id_agenda }}" role="tabpanel">
+                            <div class="row g-4">
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <small class="text-gray-500 d-block mb-1">Guru Pengajar</small>
+                                        <p class="m-0 fw-bold">{{ agenda.guru }}</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <small class="text-gray-500 d-block mb-1">Mata Pelajaran</small>
+                                        <p class="m-0 fw-bold">{{ agenda.mapel }}</p>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="p-3 bg-light rounded-3 d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <small class="text-gray-500 d-block mb-1">Waktu Pelaksanaan</small>
+                                            <p class="m-0 fw-bold">{{ agenda.jam_mulai|format_time }} - {{ agenda.jam_selesai|format_time }}</p>
+                                        </div>
+                                        <div class="text-end">
+                                            <small class="text-gray-500 d-block mb-1">Tanggal</small>
+                                            <p class="m-0 fw-bold">{{ agenda.tanggal.strftime('%d %B %Y') if agenda.tanggal else '-' }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <small class="text-gray-500 d-block mb-1 fw-bold">Materi Pembelajaran</small>
+                                        <p class="m-0">{{ agenda.materi or 'Tidak ada detail materi' }}</p>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="p-3 border rounded-3">
+                                        <small class="text-gray-500 d-block mb-1">Keterangan/Catatan</small>
+                                        <p class="m-0 text-gray-600 italic">{{ agenda.keterangan or '-' }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab Detail Absensi -->
+                        <div class="tab-pane fade" id="detail-absensi-pane-{{ agenda.id_agenda }}" role="tabpanel">
+                            <h6 class="fw-bold mb-3 d-flex align-items-center">
+                                <i class="fas fa-users me-2 text-primary"></i> Daftar Kehadiran Siswa
+                            </h6>
+                            <div class="row g-2">
+                                {% for s in agenda.siswa_agenda %}
+                                    <div class="col-md-4 col-6">
+                                        <div class="p-2 border rounded-3 d-flex justify-content-between align-items-center bg-white shadow-sm">
+                                            <small class="text-truncate pe-1" title="{{ s.nama }}" style="font-size: 0.75rem;">{{ s.nama }}</small>
+                                            {% if s.status == 'hadir' %}
+                                                <span class="badge bg-success text-white" style="font-size: 0.65rem; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">H</span>
+                                            {% elif s.status == 'izin' %}
+                                                <span class="badge bg-warning text-white" style="font-size: 0.65rem; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">I</span>
+                                            {% elif s.status == 'sakit' %}
+                                                <span class="badge bg-info text-white" style="font-size: 0.65rem; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">S</span>
+                                            {% else %}
+                                                <span class="badge bg-danger text-white" style="font-size: 0.65rem; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">A</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    <div class="col-12 text-center py-3 text-muted" style="font-size: 0.85rem;">
+                                        Belum ada data siswa di kelas ini.
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-4">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#editModal{{ agenda.id_agenda }}">Edit Agenda</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Agenda Modal -->
+    <div class="modal fade" id="editModal{{ agenda.id_agenda }}" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <form action="/edit-agenda/{{ agenda.id_agenda }}" method="POST">
+                    <div class="modal-header border-0 p-4">
+                        <h5 class="modal-title fw-bold">Edit Agenda Pembelajaran</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4 pt-0">
+                        <!-- Nav Tabs for Edit -->
+                        <ul class="nav nav-pills mb-4 gap-2 bg-light p-2 rounded-4" id="editTabs{{ agenda.id_agenda }}" role="tablist">
+                            <li class="nav-item flex-fill text-center" role="presentation">
+                                <button class="nav-link active rounded-pill w-100 fw-bold" id="edit-agenda-tab-{{ agenda.id_agenda }}" data-bs-toggle="tab" data-bs-target="#edit-agenda-pane-{{ agenda.id_agenda }}" type="button" role="tab">1. Detail Agenda</button>
+                            </li>
+                            <li class="nav-item flex-fill text-center" role="presentation">
+                                <button class="nav-link rounded-pill w-100 fw-bold" id="edit-absensi-tab-{{ agenda.id_agenda }}" data-bs-toggle="tab" data-bs-target="#edit-absensi-pane-{{ agenda.id_agenda }}" type="button" role="tab">2. Absensi Siswa</button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content">
+                            <!-- Tab Edit Agenda -->
+                            <div class="tab-pane fade show active" id="edit-agenda-pane-{{ agenda.id_agenda }}" role="tabpanel">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold small">Tanggal</label>
+                                        <input type="date" name="tanggal" class="form-control rounded-3" value="{{ agenda.tanggal.strftime('%Y-%m-%d') if agenda.tanggal else '' }}" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold small">Guru Pengajar</label>
+                                        <input type="text" class="form-control rounded-3 bg-light" value="{{ agenda.guru }}" readonly>
+                                        <input type="hidden" name="id_guru" value="{{ agenda.id_guru }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label fw-bold small">Kelas</label>
+                                        <select name="id_kelas" class="form-select rounded-3" required>
+                                            {% for k in kelas_list %}
+                                            <option value="{{ k.id_kelas }}" {{ 'selected' if k.id_kelas == agenda.id_kelas }}>{{ k.nama_kelas }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label fw-bold small">Mata Pelajaran</label>
+                                        <select name="id_mapel" class="form-select rounded-3">
+                                            <option value="">Pilih Mapel</option>
+                                            {% for m in mapel_list %}
+                                            <option value="{{ m.id_mapel }}" {{ 'selected' if m.id_mapel == agenda.id_mapel }}>{{ m.nama_mapel }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                    <label class="form-label small fw-bold">Waktu Pelaksanaan</label>
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <input type="time" name="jam_mulai" class="form-control rounded-3" value="{{ agenda.jam_mulai }}" required>
+                                            <small class="text-muted">Mulai</small>
+                                        </div>
+                                        <div class="col-6">
+                                            <input type="time" name="jam_selesai" class="form-control rounded-3" value="{{ agenda.jam_selesai }}" required>
+                                            <small class="text-muted">Selesai</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-bold small">Materi Pembelajaran</label>
+                                        <textarea name="materi" class="form-control rounded-3" rows="3" required>{{ agenda.materi }}</textarea>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-bold small">Keterangan (Opsional)</label>
+                                        <textarea name="keterangan" class="form-control rounded-3" rows="2">{{ agenda.keterangan }}</textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tab Edit Absensi -->
+                            <div class="tab-pane fade" id="edit-absensi-pane-{{ agenda.id_agenda }}" role="tabpanel">
+                                <h6 class="fw-bold mb-3 d-flex align-items-center">
+                                    <i class="fas fa-users me-2 text-primary"></i> Absensi Siswa
+                                </h6>
+                                <div class="row g-3">
+                                    {% for s in agenda.siswa_agenda %}
+                                        <div class="col-12">
+                                            <div class="p-2 border-bottom d-flex align-items-center justify-content-between hover-bg-light transition-all">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 35px; height: 35px; font-size: 0.8rem; font-weight: bold;">
+                                                        {{ loop.index }}
+                                                    </div>
+                                                    <div>
+                                                        <input type="hidden" name="id_siswa" value="{{ s.id_siswa }}">
+                                                        <div class="fw-bold text-dark" style="line-height: 1.2; font-size: 0.95rem;">{{ s.nama }}</div>
+                                                        <div class="extra-small text-muted" style="font-size: 0.75rem;">NIS: {{ s.nis }}</div>
+                                                    </div>
+                                                </div>
+                                                <div class="d-flex gap-1">
+                                                    <input type="radio" class="btn-check" name="status_{{ s.id_siswa }}" id="h_{{ agenda.id_agenda }}_{{ s.id_siswa }}" value="hadir" {{ 'checked' if s.status == 'hadir' }}>
+                                                    <label class="btn btn-outline-success btn-xs-custom" for="h_{{ agenda.id_agenda }}_{{ s.id_siswa }}">Hadir</label>
+
+                                                    <input type="radio" class="btn-check" name="status_{{ s.id_siswa }}" id="s_{{ agenda.id_agenda }}_{{ s.id_siswa }}" value="sakit" {{ 'checked' if s.status == 'sakit' }}>
+                                                    <label class="btn btn-outline-info btn-xs-custom" for="s_{{ agenda.id_agenda }}_{{ s.id_siswa }}">Sakit</label>
+
+                                                    <input type="radio" class="btn-check" name="status_{{ s.id_siswa }}" id="i_{{ agenda.id_agenda }}_{{ s.id_siswa }}" value="izin" {{ 'checked' if s.status == 'izin' }}>
+                                                    <label class="btn btn-outline-warning btn-xs-custom" for="i_{{ agenda.id_agenda }}_{{ s.id_siswa }}">Izin</label>
+
+                                                    <input type="radio" class="btn-check" name="status_{{ s.id_siswa }}" id="a_{{ agenda.id_agenda }}_{{ s.id_siswa }}" value="alpa" {{ 'checked' if s.status == 'alpa' }}>
+                                                    <label class="btn btn-outline-danger btn-xs-custom" for="a_{{ agenda.id_agenda }}_{{ s.id_siswa }}">Alpa</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% else %}
+                                        <div class="col-12 text-center py-4 text-muted">
+                                            <i class="fas fa-user-slash d-block mb-2 fs-3"></i>
+                                            Belum ada data siswa di kelas ini.
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 p-4">
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    <!-- Modal Tambah Agenda -->
+    <div class="modal fade" id="addAgendaModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <form action="/add-agenda" method="POST" id="formAddAgenda">
+                    <div class="modal-header border-0 p-4 pb-0">
+                        <h5 class="modal-title fw-bold">Catat Agenda & Absensi Baru</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        
+                        <!-- Libur Notice (Sabtu/Minggu) -->
+                        <div id="liburNotice" class="text-center py-5 d-none">
+                            <div class="bg-warning bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-4" style="width: 100px; height: 100px;">
+                                <i class="fas fa-umbrella-beach text-warning" style="font-size: 3rem;"></i>
+                            </div>
+                            <h4 class="fw-bold text-warning">Hari Libur</h4>
+                            <p class="text-muted">Sabtu dan Minggu adalah hari libur.<br>Tidak ada jadwal mengajar pada hari ini.</p>
+                            <div class="mt-3">
+                                <label class="form-label fw-bold small">Ubah Tanggal</label>
+                                <input type="date" class="form-control rounded-3 mx-auto" style="max-width: 250px;" id="liburDatePicker" onchange="handleLiburDateChange(this)" oninput="handleLiburDateChange(this)">
+                            </div>
+                        </div>
+
+                        <!-- Nav Tabs -->
+                        <ul class="nav nav-pills mb-4 gap-2 bg-light p-2 rounded-4" id="agendaTabs" role="tablist">
+                            <li class="nav-item flex-fill text-center" role="presentation">
+                                <button class="nav-link active rounded-pill w-100 fw-bold" id="agenda-tab" data-bs-toggle="tab" data-bs-target="#agenda-pane" type="button" role="tab">1. Detail Agenda</button>
+                            </li>
+                            <li class="nav-item flex-fill text-center" role="presentation">
+                                <button class="nav-link rounded-pill w-100 fw-bold" id="absensi-tab" data-bs-toggle="tab" data-bs-target="#absensi-pane" type="button" role="tab">2. Absensi Siswa</button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content" id="agendaTabsContent">
+                            <!-- Tab Agenda -->
+                            <div class="tab-pane fade show active" id="agenda-pane" role="tabpanel">
+                                <input type="hidden" name="id_guru" value="{{ guru_list[0].id_guru if guru_list else '' }}">
+                                <input type="hidden" name="id_mapel_hidden" id="add_id_mapel_hidden_field">
+                                
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold small">Tanggal</label>
+                                        <input type="date" name="tanggal" id="add_tanggal" class="form-control rounded-3" value="{{ today }}" required onchange="updateJadwalUI()" oninput="updateJadwalUI()">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold small">Pilih Kelas</label>
+                                        <select name="id_kelas" id="add_id_kelas" class="form-select rounded-3" required onchange="handleKelasChange(this)">
+                                            <option value="">-- Pilih Kelas Terlebih Dahulu --</option>
+                                            <!-- Will be populated by JS based on date -->
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold small">Mata Pelajaran</label>
+                                        <select name="id_mapel" id="add_id_mapel" class="form-select rounded-3" required>
+                                            <option value="">-- Pilih Mapel --</option>
+                                            {% for m in mapel_list %}
+                                            <option value="{{ m.id_mapel }}">{{ m.nama_mapel }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold">Waktu Pelaksanaan</label>
+                                        <div class="row g-2">
+                                            <div class="col-6">
+                                                <input type="time" name="jam_mulai" id="add_jam_mulai" class="form-control rounded-3 bg-light" readonly required>
+                                                <small class="text-muted">Mulai</small>
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="time" name="jam_selesai" id="add_jam_selesai" class="form-control rounded-3 bg-light" readonly required>
+                                                <small class="text-muted">Selesai</small>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-12 mt-4">
+                                        <label class="form-label fw-bold small">Materi Pembelajaran</label>
+                                        <textarea name="materi" class="form-control rounded-3" rows="3" placeholder="Apa yang diajarkan hari ini?" required></textarea>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-bold small">Keterangan (Opsional)</label>
+                                        <textarea name="keterangan" class="form-control rounded-3" rows="2" placeholder="Catatan tambahan..."></textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tab Absensi -->
+                            <div class="tab-pane fade" id="absensi-pane" role="tabpanel">
+                                <div id="absensiPlaceholder" class="text-center py-5">
+                                    <i class="fas fa-users text-gray-300 mb-3" style="font-size: 3rem;"></i>
+                                    <h6 class="fw-bold text-gray-500">Silakan pilih kelas terlebih dahulu di tab Agenda</h6>
+                                </div>
+                                <div id="absensiList" class="d-none">
+                                    <div id="absensiClassNameInfo" class="text-center"></div>
+                                    <div class="alert alert-primary bg-primary bg-opacity-10 border-0 text-primary d-flex align-items-center mb-4">
+                                        <i class="fas fa-info-circle me-2"></i>
+                                        <small>Pilih status kehadiran siswa. Default: Hadir (H).</small>
+                                    </div>
+                                    <!-- 2-Column Grid for Students to reduce height -->
+                                    <div id="studentTableBody" class="row g-3">
+                                        <!-- Populated by JS as grid items -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                    <div class="modal-footer border-0 p-4 pt-0">
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">Simpan Agenda & Absensi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.7.0.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+<script>
+    $(document).ready(function() {
+        var table = $('#agendaTable').DataTable({
+            "order": [[0, "desc"]],
+            "language": {
+                "search": "Filter Agenda:",
+                "lengthMenu": "_MENU_",
+                "info": "Menampilkan _START_ - _END_ dari _TOTAL_ agenda",
+                "paginate": { "next": "→", "previous": "←" }
+            },
+            "dom": '<"d-flex justify-content-between align-items-center mb-3"lf>rt<"d-flex justify-content-between align-items-center mt-3"ip>'
+        });
+
+        $('#viewCards').on('click', function() {
+            $('#listView').addClass('d-none');
+            $('#gridView').removeClass('d-none');
+            $(this).removeClass('btn-light').addClass('btn-primary');
+            $('#viewList').removeClass('btn-primary').addClass('btn-light');
+        });
+
+        $('#viewList').on('click', function() {
+            $('#gridView').addClass('d-none');
+            $('#listView').removeClass('d-none');
+            $(this).removeClass('btn-light').addClass('btn-primary');
+            $('#viewCards').removeClass('btn-primary').addClass('btn-light');
+        });
+    });
+
+    function confirmDelete(id) {
+        Swal.fire({
+            title: 'Hapus Agenda?',
+            text: "Data agenda akan dihapus permanen.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal',
+            customClass: {
+                confirmButton: 'btn-premium btn-premium-primary px-4 me-2',
+                cancelButton: 'btn btn-light px-4'
+            },
+            buttonsStyling: false
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById(`delete-form-${id}`).submit();
+            }
+        });
+    }
+
+    // Dynamic Agenda & Absensi Logic
+    const fullJadwal = {{ full_jadwal|tojson|safe }};
+    const siswaList = {{ siswa_list|tojson|safe }};
+    const daysIndo = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+    function getDayFromDateStr() {
+        const inputEl = document.getElementById('add_tanggal');
+        if (!inputEl) return new Date().getDay();
+        
+        // Use valueAsDate if available (most robust, UTC midnight)
+        if (inputEl.valueAsDate) {
+            return inputEl.valueAsDate.getUTCDay();
+        }
+        
+        const dateStr = inputEl.value;
+        if (!dateStr) return new Date().getDay();
+        
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+            return d.getDay();
+        }
+        
+        const d = new Date(dateStr);
+        return isNaN(d.getTime()) ? new Date().getDay() : d.getDay();
+    }
+
+    function updateJadwalUI() {
+        const inputEl = document.getElementById('add_tanggal');
+        const dateStr = inputEl ? inputEl.value : null;
+        if (!dateStr) return;
+        
+        // Sync the hidden libur date picker so it always matches the main date
+        const liburEl = document.getElementById('liburDatePicker');
+        if (liburEl && liburEl.value !== dateStr) {
+            liburEl.value = dateStr;
+        }
+
+        const dayIndex = getDayFromDateStr();
+        const dayName = daysIndo[dayIndex];
+        const isWeekend = (dayIndex === 0 || dayIndex === 6);
+
+        // Reset fields immediately
+        $('#add_nama_mapel').val('');
+        $('#add_id_mapel').val('');
+        $('#add_jam_mulai').val('');
+        $('#add_jam_selesai').val('');
+        $('#absensiPlaceholder').removeClass('d-none');
+        $('#absensiList').addClass('d-none');
+        $('#studentTableBody').empty();
+
+        if (isWeekend) {
+            $('#agendaTabsContent').addClass('d-none');
+            $('#liburNotice').removeClass('d-none');
+            $('#agendaTabs').addClass('d-none');
+            $('#formAddAgenda button[type="submit"]').prop('disabled', true);
+            return;
+        }
+
+        // Show form elements
+        $('#agendaTabsContent').removeClass('d-none');
+        $('#liburNotice').addClass('d-none');
+        $('#agendaTabs').removeClass('d-none');
+        $('#formAddAgenda button[type="submit"]').prop('disabled', false);
+
+        const availableClasses = fullJadwal.filter(j => 
+            j.hari && j.hari.trim().toLowerCase() === dayName.toLowerCase()
+        );
+
+        const kelasSelect = $('#add_id_kelas');
+        kelasSelect.empty();
+        kelasSelect.append('<option value="">-- Pilih Kelas --</option>');
+        
+        if (availableClasses.length === 0) {
+            kelasSelect.append('<option value="" disabled>Tidak ada jadwal untuk hari ' + dayName + '</option>');
+        } else {
+            availableClasses.forEach(j => {
+                const mapelName = j.nama_mapel || 'Tidak ditentukan';
+                kelasSelect.append(`<option value="${j.id_kelas}" data-kelas="${j.nama_kelas}" data-mapel="${j.id_mapel || ''}" data-nama-mapel="${mapelName}" data-mulai="${j.jam_mulai}" data-selesai="${j.jam_selesai}">${j.nama_kelas} - ${mapelName} (${j.jam_mulai} - ${j.jam_selesai})</option>`);
+            });
+            
+            // Auto-select if only 1 class
+            if (availableClasses.length === 1) {
+                kelasSelect.val(availableClasses[0].id_kelas).trigger('change');
+            }
+        }
+
+        // Switch to the first tab (Detail Agenda) using Bootstrap 5 native JS
+        try {
+            const tabEl = document.querySelector('#agenda-tab');
+            if (tabEl) {
+                const tab = bootstrap.Tab.getOrCreateInstance(tabEl);
+                tab.show();
+            }
+        } catch(e) { console.error("Tab error:", e); }
+    }
+
+    // Expose handleKelasChange globally so inline onchange can call it
+    window.handleKelasChange = function(selectElement) {
+        if (!selectElement || selectElement.selectedIndex < 0) return;
+        
+        const selectedOption = selectElement.options[selectElement.selectedIndex];
+        const selectedVal = selectedOption.value;
+        const selectedClassName = selectedOption.getAttribute('data-kelas') || selectedOption.text.split(' - ')[0]; // Robustly extract class name
+        
+        if (!selectedVal) {
+            document.getElementById('add_id_mapel').value = '';
+            document.getElementById('add_jam_mulai').value = '';
+            document.getElementById('add_jam_selesai').value = '';
+            document.getElementById('absensiPlaceholder').classList.remove('d-none');
+            document.getElementById('absensiList').classList.add('d-none');
+            document.getElementById('studentTableBody').innerHTML = '';
+            return;
+        }
+
+        // Ensure we are pulling the most up-to-date attributes using native JS
+        const namaMapel = selectedOption.getAttribute('data-nama-mapel') || '';
+        const idMapel = selectedOption.getAttribute('data-mapel') || '';
+        const jamMulai = selectedOption.getAttribute('data-mulai') || '';
+        const jamSelesai = selectedOption.getAttribute('data-selesai') || '';
+
+        document.getElementById('add_id_mapel').value = idMapel;
+        document.getElementById('add_jam_mulai').value = jamMulai;
+        document.getElementById('add_jam_selesai').value = jamSelesai;
+
+        // Update Absensi Header to show the class name clearly
+        const absensiInfoEl = document.getElementById('absensiClassNameInfo');
+        if (absensiInfoEl) {
+            absensiInfoEl.innerHTML = `<span class="badge bg-primary px-3 py-2 fs-6 mb-3">Absensi: ${selectedClassName}</span>`;
+        }
+
+        // Update Absensi List
+        const students = siswaList.filter(s => String(s.id_kelas) === String(selectedVal));
+        const tbody = document.getElementById('studentTableBody');
+        tbody.innerHTML = ''; // Clear previous students
+        
+        if (students && students.length > 0) {
+            let rowsHtml = '';
+            students.forEach((s, index) => {
+                rowsHtml += `
+                    <div class="col-12">
+                        <div class="p-2 border-bottom d-flex align-items-center justify-content-between hover-bg-light transition-all">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 35px; height: 35px; font-size: 0.8rem; font-weight: bold;">
+                                    ${index + 1}
+                                </div>
+                                <div>
+                                    <input type="hidden" name="id_siswa" value="${s.id_siswa}">
+                                    <div class="fw-bold text-dark" style="line-height: 1.2; font-size: 0.95rem;">${s.nama}</div>
+                                    <div class="extra-small text-muted" style="font-size: 0.75rem;">NIS: ${s.nis}</div>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <input type="radio" class="btn-check" name="status_${s.id_siswa}" id="h_${s.id_siswa}" value="hadir" checked>
+                                <label class="btn btn-outline-success btn-xs-custom" for="h_${s.id_siswa}">Hadir</label>
+
+                                <input type="radio" class="btn-check" name="status_${s.id_siswa}" id="s_${s.id_siswa}" value="sakit">
+                                <label class="btn btn-outline-info btn-xs-custom" for="s_${s.id_siswa}">Sakit</label>
+
+                                <input type="radio" class="btn-check" name="status_${s.id_siswa}" id="i_${s.id_siswa}" value="izin">
+                                <label class="btn btn-outline-warning btn-xs-custom" for="i_${s.id_siswa}">Izin</label>
+
+                                <input type="radio" class="btn-check" name="status_${s.id_siswa}" id="a_${s.id_siswa}" value="alpa">
+                                <label class="btn btn-outline-danger btn-xs-custom" for="a_${s.id_siswa}">Alpa</label>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            tbody.innerHTML = rowsHtml;
+        } else {
+            tbody.innerHTML = '<div class="col-12 text-center text-muted py-4">Belum ada data siswa untuk kelas ini.</div>';
+        }
+
+        document.getElementById('absensiPlaceholder').classList.add('d-none');
+        document.getElementById('absensiList').classList.remove('d-none');
+    };
+
+    // Expose handler for the Libur date picker
+    window.handleLiburDateChange = function(inputEl) {
+        if (!inputEl.value) return;
+        document.getElementById('add_tanggal').value = inputEl.value;
+        updateJadwalUI();
+    };
+
+    // Ensure updateJadwalUI is available globally
+    window.updateJadwalUI = updateJadwalUI;
+
+    // Call immediately to populate the form in the background
+    $(document).ready(function() {
+        updateJadwalUI();
+    });
+
+    // Also run on modal show just to be safe
+    document.getElementById('addAgendaModal').addEventListener('show.bs.modal', function () {
+        updateJadwalUI();
+    });
+</script>
+{% endblock %}

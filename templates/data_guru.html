@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Data Guru - Agenda Guru{% endblock %}
+{% block page_title %}Manajemen Data Guru{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+<style>
+    .dataTables_wrapper .dataTables_paginate .paginate_button {
+        padding: 0;
+        margin: 0;
+    }
+    .dataTables_wrapper .dataTables_filter input {
+        border-radius: 20px;
+        padding: 5px 15px;
+        border: 1px solid var(--gray-200);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="card-premium">
+        <div class="card-header-premium">
+            <div class="d-flex align-items-center gap-3">
+                <div class="bg-primary bg-opacity-10 text-primary p-2 rounded">
+                    <i class="fas fa-users-cog"></i>
+                </div>
+                <h5 class="m-0 fw-bold">Daftar Guru & Staff</h5>
+            </div>
+            <div class="d-flex gap-2">
+                <form action="/data-guru" method="GET" class="d-flex gap-2 align-items-center">
+                    <select name="id_mapel" class="form-select form-select-sm rounded-pill px-3" onchange="this.form.submit()" style="min-width: 200px;">
+                        <option value="">Semua Mata Pelajaran</option>
+                        {% for mapel in mapel_list %}
+                        <option value="{{ mapel.id_mapel }}" {{ 'selected' if selected_mapel == mapel.id_mapel|string }}>{{ mapel.nama_mapel }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                <a href="/add-guru" class="btn-premium btn-premium-primary">
+                    <i class="fas fa-plus"></i>
+                    <span>Tambah Guru</span>
+                </a>
+            </div>
+        </div>
+        <div class="card-body-premium">
+            <div class="table-responsive">
+                <table class="table table-premium" id="guruTable">
+                    <thead>
+                        <tr>
+                            <th>NIP</th>
+                            <th>Nama Lengkap</th>
+                            <th>Mata Pelajaran</th>
+                            <th>Username</th>
+                            <th>Role</th>
+                            <th class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for guru in gurus %}
+                        <tr>
+                            <td class="fw-medium text-gray-600">{{ guru.nip }}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <img src="https://ui-avatars.com/api/?name={{ guru.nama }}&background=f1f5f9&color=6366f1" alt="Avatar" class="rounded-circle" width="35">
+                                    <span class="fw-bold">{{ guru.nama }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="text-gray-600">{{ guru.nama_mapel or '-' }}</span>
+                            </td>
+                            <td>{{ guru.username }}</td>
+                            <td>
+                                <span class="badge bg-{{ 'primary' if guru.role == 'admin' else 'info' }} bg-opacity-10 text-{{ 'primary' if guru.role == 'admin' else 'info' }} border-0 px-3 py-2 rounded-pill">
+                                    {{ guru.role|upper }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-2">
+                                    <a href="/edit-guru/{{ guru.id_guru }}" class="btn btn-light btn-sm rounded-circle p-2" title="Edit">
+                                        <i class="fas fa-edit text-info"></i>
+                                    </a>
+                                    <button class="btn btn-light btn-sm rounded-circle p-2" title="Hapus" onclick="confirmDelete('{{ guru.id_guru }}', '{{ guru.nama }}')">
+                                        <i class="fas fa-trash text-danger"></i>
+                                    </button>
+                                    <form id="delete-form-{{ guru.id_guru }}" action="/delete-guru/{{ guru.id_guru }}" method="POST" style="display: none;"></form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.7.0.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+<script>
+    $(document).ready(function() {
+        $('#guruTable').DataTable({
+            "language": {
+                "search": "Cari Guru:",
+                "lengthMenu": "Tampilkan _MENU_ data",
+                "info": "Menampilkan _START_ sampai _END_ dari _TOTAL_ guru",
+                "paginate": {
+                    "next": "Berikutnya",
+                    "previous": "Sebelumnya"
+                }
+            },
+            "order": [[1, "asc"]],
+            "dom": '<"d-flex justify-content-between align-items-center mb-3"lf>rt<"d-flex justify-content-between align-items-center mt-3"ip>'
+        });
+    });
+
+    function confirmDelete(id, name) {
+        Swal.fire({
+            title: 'Hapus Data Guru?',
+            text: `Apakah Anda yakin ingin menghapus ${name}? Tindakan ini tidak dapat dibatalkan.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal',
+            reverseButtons: true,
+            customClass: {
+                confirmButton: 'btn-premium btn-premium-primary px-4 me-2',
+                cancelButton: 'btn btn-light px-4'
+            },
+            buttonsStyling: false
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById(`delete-form-${id}`).submit();
+            }
+        });
+    }
+</script>
+{% endblock %}

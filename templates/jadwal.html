@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+
+{% block title %}Jadwal - Agenda Guru{% endblock %}
+{% block page_title %}Jadwal Mengajar{% endblock %}
+
+{% block head %}
+<style>
+    .hari-card {
+        transition: var(--transition-all);
+        cursor: pointer;
+    }
+    .hari-card:hover {
+        transform: scale(1.02);
+    }
+    .hari-card.active {
+        background: var(--primary) !important;
+        color: white !important;
+        box-shadow: 0 10px 20px rgba(99, 102, 241, 0.3);
+    }
+    .jam-line {
+        position: relative;
+        padding-left: 50px;
+    }
+    .jam-line::before {
+        content: '';
+        position: absolute;
+        left: 24px;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--gray-100);
+    }
+    .jam-marker {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 50px;
+        text-align: center;
+        font-weight: bold;
+        font-size: 0.75rem;
+        color: var(--gray-400);
+        background: white;
+        z-index: 1;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <!-- Day Selection -->
+    <div class="row g-3 mb-4">
+        {% set days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] %}
+        {% for day in days %}
+        <div class="col">
+            <div class="card-premium hari-card text-center p-3 {% if loop.first %}active{% endif %}" onclick="filterDay('{{ day }}', this)">
+                <h6 class="m-0 fw-bold">{{ day }}</h6>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="card-premium">
+        <div class="card-header-premium d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="bg-primary bg-opacity-10 text-primary p-2 rounded">
+                    <i class="fas fa-calendar-alt"></i>
+                </div>
+                <h5 class="m-0 fw-bold" id="selectedDayTitle">Jadwal Hari Senin</h5>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                {% if session.role == 'admin' %}
+                <form action="/jadwal" method="GET" class="m-0">
+                    <select name="id_mapel" class="form-select form-select-sm rounded-pill px-3" style="min-width: 150px;" onchange="this.form.submit()">
+                        <option value="">Semua Mapel</option>
+                        {% for m in mapel_list %}
+                        <option value="{{ m.id_mapel }}" {% if m.id_mapel|string == selected_mapel %}selected{% endif %}>{{ m.nama_mapel }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#cetakAdminModal">
+                    <i class="fas fa-file-pdf"></i> Cetak PDF
+                </button>
+                <button type="button" class="btn-premium btn-premium-primary" data-bs-toggle="modal" data-bs-target="#addJadwalModal">
+                    <i class="fas fa-plus"></i>
+                    <span>Tambah</span>
+                </button>
+                {% elif session.role == 'guru' %}
+                <a href="/cetak-jadwal" class="btn btn-sm btn-outline-danger rounded-pill px-3 d-flex align-items-center gap-2">
+                    <i class="fas fa-file-pdf"></i> Cetak PDF
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="card-body-premium">
+            <div class="jadwal-container">
+                {% for day in days %}
+                <div class="day-section" id="section-{{ day }}" style="display: {{ 'block' if loop.first else 'none' }};">
+                    {% set day_jadwal = jadwal|selectattr('hari', 'equalto', day)|list %}
+                    {% if day_jadwal %}
+                        <div class="list-group list-group-flush">
+                            {% for j in day_jadwal|sort(attribute='jam_mulai') %}
+                            <div class="list-group-item p-4 border-0 mb-3 bg-gray-50 rounded-4 jam-line">
+                                <div class="jam-marker text-primary fw-bold" style="font-size: 0.8rem; line-height: 1.2;">{{ j.jam_mulai|format_time }}<br><span class="text-gray-400">s/d</span><br>{{ j.jam_selesai|format_time }}</div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="d-flex align-items-center gap-4">
+                                        <div class="bg-white p-3 rounded-4 shadow-sm text-center" style="min-width: 90px;">
+                                            <h5 class="m-0 fw-bold text-primary">{{ j.kelas }}</h5>
+                                            <small class="text-gray-400 fw-bold">KELAS</small>
+                                        </div>
+                                        <div>
+                                            <h5 class="m-0 fw-800">{{ j.mapel or j.nama_mapel or 'Mata Pelajaran' }}</h5>
+                                            <div class="d-flex align-items-center gap-2 mt-1">
+                                                <i class="fas fa-chalkboard-teacher text-gray-400 small"></i>
+                                                <span class="text-gray-600">{{ j.guru }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% if session.role == 'admin' %}
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-white btn-sm rounded-circle shadow-sm p-2" data-bs-toggle="modal" data-bs-target="#editJadwalModal{{ j.id_jadwal }}">
+                                            <i class="fas fa-edit text-info"></i>
+                                        </button>
+                                        <button class="btn btn-white btn-sm rounded-circle shadow-sm p-2" onclick="confirmDelete('{{ j.id_jadwal }}')">
+                                            <i class="fas fa-trash text-danger"></i>
+                                        </button>
+                                        <form id="delete-form-{{ j.id_jadwal }}" action="/delete-jadwal/{{ j.id_jadwal }}" method="POST" style="display: none;"></form>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <img src="https://cdni.iconscout.com/illustration/premium/thumb/empty-calendar-8601662-6831034.png" alt="Empty" width="200" class="mb-4 opacity-50">
+                            <h5 class="text-gray-400">Tidak ada jadwal untuk hari ini</h5>
+                        </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+    <!-- Add Jadwal Modal -->
+    <div class="modal fade" id="addJadwalModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <form action="/add-jadwal" method="POST">
+                    <div class="modal-header border-0 p-4 pb-0">
+                        <h5 class="modal-title fw-bold">Tambah Jadwal Mengajar</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label small fw-bold">Guru Pengajar</label>
+                                <select name="id_guru" class="form-select rounded-3" required>
+                                    {% for g in guru_list %}
+                                    <option value="{{ g.id_guru }}">{{ g.nama }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Kelas</label>
+                                <select name="id_kelas" class="form-select rounded-3" required>
+                                    {% for k in kelas_list %}
+                                    <option value="{{ k.id_kelas }}">{{ k.nama_kelas }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Mata Pelajaran</label>
+                                <select name="id_mapel" class="form-select rounded-3" required>
+                                    {% for m in mapel_list %}
+                                    <option value="{{ m.id_mapel }}">{{ m.nama_mapel }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Hari</label>
+                                <select name="hari" class="form-select rounded-3" required>
+                                    {% for day in days %}
+                                    <option value="{{ day }}">{{ day }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                            <label class="form-label small fw-bold">Waktu Mengajar</label>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <input type="time" name="jam_mulai" class="form-control rounded-3" required>
+                                    <small class="text-muted">Mulai</small>
+                                </div>
+                                <div class="col-6">
+                                    <input type="time" name="jam_selesai" class="form-control rounded-3" required>
+                                    <small class="text-muted">Selesai</small>
+                                </div>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 p-4 pt-0">
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">Simpan Jadwal</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {% set days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] %}
+    {% for day in days %}
+        {% set day_jadwal = jadwal|selectattr('hari', 'equalto', day)|list %}
+        {% for j in day_jadwal %}
+        <!-- Edit Jadwal Modal -->
+        <div class="modal fade" id="editJadwalModal{{ j.id_jadwal }}" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content rounded-4 border-0 shadow-lg">
+                    <form action="/edit-jadwal/{{ j.id_jadwal }}" method="POST">
+                        <div class="modal-header border-0 p-4 pb-0">
+                            <h5 class="modal-title fw-bold">Edit Jadwal Mengajar</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-4">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold">Guru Pengajar</label>
+                                    <select name="id_guru" class="form-select rounded-3" required>
+                                        {% for g in guru_list %}
+                                        <option value="{{ g.id_guru }}" {{ 'selected' if g.id_guru == j.id_guru }}>{{ g.nama }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Kelas</label>
+                                    <select name="id_kelas" class="form-select rounded-3" required>
+                                        {% for k in kelas_list %}
+                                        <option value="{{ k.id_kelas }}" {{ 'selected' if k.id_kelas == j.id_kelas }}>{{ k.nama_kelas }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Mata Pelajaran</label>
+                                    <select name="id_mapel" class="form-select rounded-3" required>
+                                        {% for m in mapel_list %}
+                                        <option value="{{ m.id_mapel }}" {{ 'selected' if m.id_mapel == j.id_mapel }}>{{ m.nama_mapel }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Hari</label>
+                                    <select name="hari" class="form-select rounded-3" required>
+                                        {% for day in days %}
+                                        <option value="{{ day }}" {{ 'selected' if day == j.hari }}>{{ day }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-12 mt-3">
+                                    <label class="form-label small fw-bold">Waktu Mengajar</label>
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <input type="time" name="jam_mulai" class="form-control rounded-3" value="{{ j.jam_mulai|format_time }}" required>
+                                            <small class="text-muted">Mulai</small>
+                                        </div>
+                                        <div class="col-6">
+                                            <input type="time" name="jam_selesai" class="form-control rounded-3" value="{{ j.jam_selesai|format_time }}" required>
+                                            <small class="text-muted">Selesai</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0 p-4 pt-0">
+                            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary rounded-pill px-4">Update Jadwal</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% endfor %}
+
+    <!-- Cetak Admin Modal -->
+    <div class="modal fade" id="cetakAdminModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <form action="/cetak-jadwal" method="GET">
+                    <div class="modal-header border-0 p-4 pb-0">
+                        <h5 class="modal-title fw-bold">Pilih Guru untuk Dicetak</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Guru</label>
+                            <select name="id_guru" class="form-select rounded-3" required>
+                                <option value="">-- Pilih Guru --</option>
+                                {% for g in guru_list %}
+                                <option value="{{ g.id_guru }}">{{ g.nama }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 p-4 pt-0">
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">Tampilkan Jadwal</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function filterDay(day, element) {
+        // Update active class on cards
+        document.querySelectorAll('.hari-card').forEach(card => card.classList.remove('active'));
+        element.classList.add('active');
+        
+        // Show selected section
+        document.querySelectorAll('.day-section').forEach(section => section.style.display = 'none');
+        document.getElementById('section-' + day).style.display = 'block';
+        
+        // Update title
+        document.getElementById('selectedDayTitle').innerText = 'Jadwal Hari ' + day;
+    }
+
+    function confirmDelete(id) {
+        Swal.fire({
+            title: 'Hapus Jadwal?',
+            text: "Jadwal ini akan dihapus dari sistem.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal',
+            customClass: {
+                confirmButton: 'btn-premium btn-premium-primary px-4 me-2',
+                cancelButton: 'btn btn-light px-4'
+            },
+            buttonsStyling: false
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById(`delete-form-${id}`).submit();
+            }
+        });
+    }
+</script>
+{% endblock %}

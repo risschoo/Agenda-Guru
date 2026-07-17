@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard KM - Agenda Guru{% endblock %}
+{% block page_title %}Jadwal Pelajaran Kelas{% endblock %}
+
+{% block content %}
+<style>
+    .welcome-card-blue {
+        background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+        border: none;
+        position: relative;
+        overflow: hidden;
+        z-index: 1;
+    }
+    .welcome-card-blue .bg-icon {
+        position: absolute;
+        right: -10px;
+        top: -10px;
+        font-size: 9rem;
+        color: white;
+        opacity: 0.1;
+        z-index: 0;
+        transform: rotate(-15deg);
+    }
+    .welcome-card-blue .card-content {
+        position: relative;
+        z-index: 2;
+    }
+    .day-btn {
+        transition: all 0.2s;
+        border: 1px solid var(--gray-100);
+        background: white;
+        color: var(--gray-600);
+    }
+    .day-btn.active {
+        background: var(--primary) !important;
+        color: white !important;
+        border-color: var(--primary) !important;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+    }
+</style>
+
+<div class="fade-in">
+    <!-- Welcome Card Blue (Guru Style) -->
+    <div class="card-premium welcome-card-blue mb-4 p-4 text-white">
+        <i class="fas fa-graduation-cap bg-icon"></i>
+        <div class="card-content">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="badge bg-white text-dark rounded-pill px-3 border border-white border-opacity-25 shadow-sm">Ketua Murid</span>
+                    </div>
+                    <h2 class="fw-800 m-0">Selamat Datang, {{ session.username }}!</h2>
+                    <p class="m-0 opacity-75 mt-1">Hari ini ada {{ today_schedules|length }} mata pelajaran untuk kelas <strong>{{ session.nama_kelas }}</strong>.</p>
+                </div>
+                <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                    <div class="d-inline-flex align-items-center bg-white bg-opacity-10 rounded-pill px-4 py-2 border border-white border-opacity-10">
+                        <i class="fas fa-calendar-check me-2"></i>
+                        <span class="fw-bold">{{ today|format_date }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Grid (Guru Style) -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-6 col-lg-4">
+            <div class="stat-widget">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="fas fa-book"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ today_schedules|length }}</h3>
+                    <p>Total Mapel Hari Ini</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+            <div class="stat-widget">
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="fas fa-file-signature"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ km_agendas|length }}</h3>
+                    <p>Laporan Terkirim (Terbaru)</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-12 col-lg-4">
+            <div class="stat-widget {{ 'border-success border-top border-4' if is_all_filled else 'border-warning border-top border-4 shadow-sm' }}">
+                <div class="stat-icon {{ 'bg-success' if is_all_filled else 'bg-warning' }} text-white">
+                    <i class="fas {{ 'fa-check-double' if is_all_filled else 'fa-tasks' }}"></i>
+                </div>
+                <div class="stat-info">
+                    <h3 class="{{ 'text-success' if is_all_filled else 'text-warning' }} fw-bold">
+                        {{ 'Selesai' if is_all_filled else 'Belum Lengkap' }}
+                    </h3>
+                    <p class="text-muted m-0">Status Laporan Hari Ini</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Day -->
+    <div class="card-premium mb-4 border-0 shadow-sm">
+        <div class="card-body-premium p-3">
+            <div class="d-flex align-items-center flex-wrap gap-3">
+                <div class="fw-bold text-muted small text-uppercase" style="letter-spacing: 0.05em;"><i class="fas fa-filter me-2 text-primary"></i>Filter Hari:</div>
+                <div class="d-flex gap-2 flex-wrap">
+                    {% set days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] %}
+                    {% set current_filter = request.args.get('hari') or today|format_day_name %}
+                    {% for day in days %}
+                    <a href="{{ url_for('dashboard', hari=day) }}" 
+                       class="day-btn btn btn-sm rounded-pill px-4 fw-bold {% if current_filter == day %}active{% else %}btn-white text-muted shadow-xs{% endif %}">
+                        {{ day }}
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schedule Table -->
+    <div class="card-premium border-0 shadow-sm">
+        <div class="card-header-premium bg-white border-0 py-4 d-flex justify-content-between align-items-center">
+            <h5 class="m-0 fw-bold">
+                <i class="fas fa-calendar-alt me-2 text-primary"></i>
+                Jadwal Hari {{ current_filter }}
+            </h5>
+            <span class="badge bg-light text-primary border border-primary border-opacity-10 px-3 py-2 rounded-pill fw-bold">
+                {{ today_schedules|length }} Mapel
+            </span>
+        </div>
+        <div class="card-body-premium p-0">
+            <div class="table-responsive">
+                <table class="table table-premium align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4" style="width: 150px;">Waktu</th>
+                            <th>Mata Pelajaran</th>
+                            <th>Guru Pengajar</th>
+                            <th class="text-center pe-4">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in today_schedules %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-3 d-inline-block fw-bold small border border-primary border-opacity-10">
+                                    {{ s.jam_mulai|format_time }} - {{ s.jam_selesai|format_time }}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark fs-6">{{ s.mapel }}</div>
+                                <div class="extra-small text-muted text-uppercase fw-bold opacity-50">{{ session.nama_kelas }}</div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <img src="https://ui-avatars.com/api/?name={{ s.guru if s.guru else '?' }}&background=f8fafc&color=6366f1&size=32&bold=true" class="rounded-circle border border-gray-100" alt="Guru">
+                                    <span class="fw-semibold text-gray-700">{{ s.guru if s.guru else 'Belum ditentukan' }}</span>
+                                </div>
+                            </td>
+                            <td class="text-center pe-4">
+                                {% if s.is_filled_by_guru %}
+                                <span class="badge bg-success bg-opacity-10 text-success px-4 py-2 rounded-pill fw-bold">
+                                    <i class="fas fa-check-circle me-1"></i> Selesai
+                                </span>
+                                {% else %}
+                                <span class="badge bg-warning bg-opacity-10 text-warning px-4 py-2 rounded-pill fw-bold">
+                                    <i class="fas fa-clock me-1"></i> Belum Absen
+                                </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center py-5">
+                                <div class="opacity-25 mb-3"><i class="fas fa-calendar-times fa-4x"></i></div>
+                                <h5 class="text-muted fw-bold">Tidak ada jadwal untuk hari {{ current_filter }}</h5>
+                                <p class="small text-muted">Nikmati waktu istirahat Anda!</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

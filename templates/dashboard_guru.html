@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Guru - Agenda Guru{% endblock %}
+{% block page_title %}Dashboard Pengajar{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <!-- Welcome Card -->
+    <div class="card-premium mb-4 bg-primary text-white p-4">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h3 class="fw-bold m-0">Selamat Datang, {{ session.username }}!</h3>
+                <p class="m-0 opacity-75 mt-2">Anda memiliki {{ today_schedules|length }} jadwal mengajar hari ini.</p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <div class="d-inline-flex align-items-center bg-white bg-opacity-10 rounded-pill px-4 py-2">
+                    <i class="fas fa-calendar-day me-2"></i>
+                    <span class="fw-bold">{{ today|format_date if today else '' }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="row g-4 mb-4">
+        <div class="col-xl-4 col-md-6">
+            <div class="stat-widget">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="fas fa-book-open"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ stats.agenda }}</h3>
+                    <p>Agenda Hari Ini</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-4 col-md-6">
+            <div class="stat-widget">
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="fas fa-user-check"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>{{ attendance_pct }}%</h3>
+                    <p>Rata Kehadiran Siswa</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-4 col-md-12">
+            <div class="stat-widget {{ 'border-primary border-top border-4 shadow-sm' if next_schedule else ('bg-light border-0' if is_all_filled else 'border-warning border-top border-4 shadow-sm') }}">
+                <div class="stat-icon {{ 'bg-primary text-white' if next_schedule else ('bg-success text-white' if is_all_filled else 'bg-warning text-white') }}">
+                    <i class="fas {{ 'fa-clock' if next_schedule else ('fa-check-double' if is_all_filled else 'fa-exclamation-triangle') }}"></i>
+                </div>
+                <div class="stat-info">
+                    {% if next_schedule %}
+                        <h3 class="text-primary fw-bold">{{ next_schedule.jam_mulai|format_time }}</h3>
+                        <p class="text-muted m-0">Berikutnya: <span class="fw-bold text-dark">{{ next_schedule.kelas }}</span></p>
+                    {% elif not is_all_filled %}
+                        <h3 class="text-warning fw-bold">Belum Lengkap</h3>
+                        <p class="text-muted m-0">Ada agenda yang belum diisi</p>
+                    {% else %}
+                        <h3 class="text-success fw-bold">Selesai</h3>
+                        <p class="text-muted m-0">Semua jadwal hari ini telah terlaksana</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Jadwal Hari Ini -->
+        <div class="col-xl-7">
+            <div class="card-premium h-100">
+                <div class="card-header-premium d-flex justify-content-between align-items-center">
+                    <h5 class="m-0 fw-bold">Jadwal Mengajar Hari Ini</h5>
+                    <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill">{{ today_schedules|length }} Kelas</span>
+                </div>
+                <div class="card-body-premium">
+                    {% if today_schedules %}
+                        {% for schedule in today_schedules %}
+                        <div class="p-4 rounded-4 mb-3 border-start border-4 border-primary bg-light hover-shadow transition-all">
+                            <div class="row align-items-center">
+                                <div class="col-md-3">
+                                    <div class="text-primary fw-bold" style="font-size: 1.1rem;">
+                                        {{ schedule.jam_mulai|format_time }} - {{ schedule.jam_selesai|format_time }}
+                                    </div>
+                                    <small class="text-gray-400">Waktu Mengajar</small>
+                                </div>
+                                <div class="col-md-6">
+                                    <h5 class="fw-bold m-0 text-dark">{{ schedule.mapel }}</h5>
+                                    <div class="text-gray-500 mt-1">
+                                        <i class="fas fa-users me-1"></i> Kelas {{ schedule.kelas }}
+                                    </div>
+                                </div>
+                                <div class="col-md-3 text-md-end mt-3 mt-md-0">
+                                    <a href="/agenda" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                                        <i class="fas fa-edit me-2"></i>Isi Agenda
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-5">
+                            <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-4" style="width: 80px; height: 80px;">
+                                <i class="fas fa-calendar-check text-gray-300" style="font-size: 2.5rem;"></i>
+                            </div>
+                            <h5 class="fw-bold text-gray-400">Tidak ada jadwal hari ini</h5>
+                            <p class="text-gray-300 small">Nikmati waktu istirahat Anda atau siapkan materi untuk besok!</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Agenda Terbaru -->
+        <div class="col-xl-5">
+            <div class="card-premium h-100">
+                <div class="card-header-premium d-flex justify-content-between align-items-center">
+                    <h5 class="m-0 fw-bold">Riwayat Agenda</h5>
+                    <a href="/agenda" class="btn btn-light btn-sm rounded-pill px-3">Lihat Semua</a>
+                </div>
+                <div class="card-body-premium p-0">
+                    <div class="list-group list-group-flush">
+                        {% for agenda in agendas[:6] %}
+                        <div class="list-group-item p-3 border-0 border-bottom">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="fw-bold text-dark">{{ agenda.kelas }} - {{ agenda.mapel }}</div>
+                                    <p class="m-0 text-gray-500 small text-truncate" style="max-width: 250px;">{{ agenda.materi }}</p>
+                                </div>
+                                <div class="text-end">
+                                    <div class="small fw-bold text-primary">{{ agenda.tanggal.strftime('%d/%m/%Y') }}</div>
+                                    <span class="badge bg-success bg-opacity-10 text-success border-0 px-2 mt-1">Selesai</span>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="p-5 text-center text-muted">
+                            <p>Belum ada riwayat agenda</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

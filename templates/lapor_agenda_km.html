@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block title %}Lapor Agenda - Agenda Guru{% endblock %}
+{% block page_title %}Laporan Kehadiran Guru{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="row g-4">
+        <!-- Form Section -->
+        <div class="col-xl-5">
+            <div class="card-premium shadow-lg border-0">
+                <div class="card-header-premium bg-primary text-white py-4 border-0">
+                    <h5 class="m-0 fw-bold"><i class="fas fa-edit me-2"></i>Buat Laporan Baru</h5>
+                </div>
+                <div class="card-body-premium p-4">
+                    <form action="{{ url_for('add_agenda_km') }}" method="POST">
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small text-muted">MATA PELAJARAN</label>
+                            <select name="id_mapel" class="form-select rounded-4 p-3 border-2 border-light bg-light" required onchange="updateTimeFields(this)">
+                                <option value="" disabled selected>Pilih Mapel Hari Ini...</option>
+                                {% for s in today_schedules %}
+                                <option value="{{ s.id_mapel }}" 
+                                        data-mulai="{{ s.jam_mulai|format_time }}" 
+                                        data-selesai="{{ s.jam_selesai|format_time }}"
+                                        data-guru="{{ s.id_guru }}">
+                                    {{ s.jam_mulai|format_time }} - {{ s.mapel }} ({{ s.guru }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <input type="hidden" name="id_guru" id="km_id_guru">
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-6">
+                                <label class="form-label fw-bold small text-muted">JAM MULAI</label>
+                                <input type="time" name="jam_mulai" id="km_jam_mulai" class="form-control rounded-4 p-3 border-light bg-light" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-bold small text-muted">JAM SELESAI</label>
+                                <input type="time" name="jam_selesai" id="km_jam_selesai" class="form-control rounded-4 p-3 border-light bg-light" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small text-muted mb-3">KEHADIRAN GURU</label>
+                            <div class="d-flex gap-4">
+                                <div class="form-check custom-radio">
+                                    <input class="form-check-input" type="radio" name="kehadiran_guru" id="hadir" value="hadir" checked onclick="toggleAbsensiSection(false)">
+                                    <label class="form-check-label fw-bold text-success" for="hadir">
+                                        <i class="fas fa-check-circle me-1"></i> HADIR
+                                    </label>
+                                </div>
+                                <div class="form-check custom-radio">
+                                    <input class="form-check-input" type="radio" name="kehadiran_guru" id="tidak_hadir" value="tidak_hadir" onclick="toggleAbsensiSection(true)">
+                                    <label class="form-check-label fw-bold text-danger" for="tidak_hadir">
+                                        <i class="fas fa-times-circle me-1"></i> TIDAK HADIR
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="absensi_murid_section" style="display: none;" class="mb-4">
+                            <label class="form-label fw-bold small text-muted">ABSENSI MURID (YANG TIDAK HADIR)</label>
+                            <div class="card bg-light border-0 rounded-4 p-3" style="max-height: 350px; overflow-y: auto;">
+                                {% for student in students %}
+                                <div class="col-12">
+                                    <div class="d-flex align-items-center justify-content-between mb-2 p-2 rounded hover-bg-white transition-all border-bottom border-white border-opacity-50">
+                                        <div class="d-flex align-items-center">
+                                            <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 30px; height: 30px; font-size: 0.75rem; font-weight: bold;">
+                                                {{ loop.index }}
+                                            </div>
+                                            <div>
+                                                <div class="fw-semibold small text-dark">{{ student.nama }}</div>
+                                                <input type="hidden" name="student_ids[]" value="{{ student.id_siswa }}">
+                                            </div>
+                                        </div>
+                                        <div class="d-flex gap-1">
+                                            <input type="radio" class="btn-check" name="status_{{ student.id_siswa }}" id="h_{{ student.id_siswa }}" value="hadir" checked>
+                                            <label class="btn btn-outline-success btn-xs-custom" for="h_{{ student.id_siswa }}">Hadir</label>
+
+                                            <input type="radio" class="btn-check" name="status_{{ student.id_siswa }}" id="s_{{ student.id_siswa }}" value="sakit">
+                                            <label class="btn btn-outline-info btn-xs-custom" for="s_{{ student.id_siswa }}">Sakit</label>
+
+                                            <input type="radio" class="btn-check" name="status_{{ student.id_siswa }}" id="i_{{ student.id_siswa }}" value="izin">
+                                            <label class="btn btn-outline-warning btn-xs-custom" for="i_{{ student.id_siswa }}">Izin</label>
+
+                                            <input type="radio" class="btn-check" name="status_{{ student.id_siswa }}" id="a_{{ student.id_siswa }}" value="alpa">
+                                            <label class="btn btn-outline-danger btn-xs-custom" for="a_{{ student.id_siswa }}">Alpa</label>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <small class="text-muted extra-small mt-2 d-block"><i class="fas fa-info-circle me-1"></i> Pilih status S/I/A untuk siswa yang tidak hadir.</small>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small text-muted">MATERI / KEGIATAN SISWA</label>
+                            <textarea name="materi" class="form-control rounded-4 p-3 border-light bg-light" rows="4" placeholder="Misal: Mengerjakan tugas di buku paket hal 45, atau Guru menjelaskan tentang..." required></textarea>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small text-muted">KETERANGAN TAMBAHAN (OPSIONAL)</label>
+                            <input type="text" name="keterangan" class="form-control rounded-4 p-3 border-light bg-light" placeholder="Catatan khusus jika ada...">
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 rounded-4 py-3 shadow-lg fw-bold fs-5">
+                            <i class="fas fa-paper-plane me-2"></i>KIRIM LAPORAN
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Section -->
+        <div class="col-xl-7">
+            <div class="card-premium h-100 border-0 shadow-sm">
+                <div class="card-header-premium bg-white py-4 d-flex justify-content-between align-items-center">
+                    <h5 class="m-0 fw-bold"><i class="fas fa-history me-2 text-primary"></i>Riwayat Laporan Kelas</h5>
+                    <span class="badge bg-light text-primary px-3 rounded-pill">{{ km_agendas|length }} Laporan Terakhir</span>
+                </div>
+                <div class="card-body-premium p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="bg-light">
+                                <tr class="text-muted extra-small">
+                                    <th class="ps-4">TANGGAL/WAKTU</th>
+                                    <th>MAPEL & MATERI</th>
+                                    <th class="pe-4 text-center">KEHADIRAN</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for agenda in km_agendas %}
+                                <tr>
+                                    <td class="ps-4 py-3">
+                                        <div class="fw-bold text-dark">{{ agenda.tanggal.strftime('%d/%m/%Y') }}</div>
+                                        <div class="extra-small text-muted">{{ agenda.jam_mulai|format_time }} - {{ agenda.jam_selesai|format_time }}</div>
+                                    </td>
+                                    <td class="py-3">
+                                        <div class="fw-bold text-primary">{{ agenda.mapel }}</div>
+                                        <div class="small text-muted text-truncate" style="max-width: 250px;" title="{{ agenda.materi }}">
+                                            {{ agenda.materi }}
+                                        </div>
+                                    </td>
+                                    <td class="pe-4 py-3 text-center">
+                                        <span class="badge {% if agenda.kehadiran_guru == 'hadir' %}bg-success{% else %}bg-danger{% endif %} bg-opacity-10 {% if agenda.kehadiran_guru == 'hadir' %}text-success{% else %}text-danger{% endif %} rounded-pill px-3 py-2 border-0">
+                                            {{ agenda.kehadiran_guru|upper }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="3" class="text-center py-5 text-muted">
+                                        Belum ada riwayat laporan yang dikirimkan.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .custom-radio .form-check-input:checked[value="hadir"] { background-color: var(--success); border-color: var(--success); }
+    .custom-radio .form-check-input:checked[value="tidak_hadir"] { background-color: var(--danger); border-color: var(--danger); }
+    .extra-small { font-size: 0.75rem; }
+    .hover-bg-white:hover { background-color: white !important; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .transition-all { transition: all 0.2s ease; }
+    .btn-xs-custom {
+        padding: 2px 8px;
+        font-size: 11px;
+        border-radius: 6px;
+        font-weight: bold;
+        min-width: 28px;
+    }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateTimeFields(select) {
+    const option = select.options[select.selectedIndex];
+    if (option.dataset.mulai && option.dataset.selesai) {
+        document.getElementById('km_jam_mulai').value = option.dataset.mulai;
+        document.getElementById('km_jam_selesai').value = option.dataset.selesai;
+        document.getElementById('km_id_guru').value = option.dataset.guru;
+    }
+}
+
+function toggleAbsensiSection(show) {
+    const section = document.getElementById('absensi_murid_section');
+    section.style.display = show ? 'block' : 'none';
+}
+</script>
+{% endblock %}

@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Data Siswa - Agenda Guru{% endblock %}
+{% block page_title %}Manajemen Data Siswa{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="card-premium">
+        <div class="card-header-premium">
+            <div class="d-flex align-items-center gap-3">
+                <div class="bg-success bg-opacity-10 text-success p-2 rounded">
+                    <i class="fas fa-user-graduate"></i>
+                </div>
+                <h5 class="m-0 fw-bold">Database Siswa</h5>
+                <select id="kelasFilter" class="form-select rounded-pill border-0 bg-gray-100 px-4 py-2 shadow-sm ms-3" style="width: auto; min-width: 200px;" onchange="location.href='/data-siswa?id_kelas=' + this.value">
+                    <option value="">Semua Kelas</option>
+                    {% for k in kelas_list %}
+                    <option value="{{ k.id_kelas }}" {{ 'selected' if selected_kelas|string == k.id_kelas|string }}>{{ k.nama_kelas }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button class="btn-premium btn-premium-primary" data-bs-toggle="modal" data-bs-target="#addSiswaModal">
+                <i class="fas fa-user-plus"></i>
+                <span>Tambah Siswa</span>
+            </button>
+        </div>
+        <div class="card-body-premium">
+            <div class="table-responsive">
+                <table class="table table-premium" id="siswaTable">
+                    <thead>
+                        <tr>
+                            <th>NIS</th>
+                            <th>Nama Lengkap</th>
+                            <th>Kelas</th>
+                            <th class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in siswa %}
+                        <tr>
+                            <td class="text-gray-500 fw-medium">{{ s.nis }}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="bg-light rounded-circle p-2 text-primary" style="width: 35px; height: 35px; display: flex; align-items: center; justify-content: center;">
+                                        <i class="fas fa-user" style="font-size: 0.8rem;"></i>
+                                    </div>
+                                    <span class="fw-bold">{{ s.nama }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary bg-opacity-10 text-secondary border-0 px-3 py-2 rounded-pill">
+                                    {{ s.nama_kelas }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-2">
+                                    <button class="btn btn-light btn-sm rounded-circle p-2" data-bs-toggle="modal" data-bs-target="#editSiswaModal{{ s.id_siswa }}">
+                                        <i class="fas fa-edit text-info"></i>
+                                    </button>
+                                    <button class="btn btn-light btn-sm rounded-circle p-2" onclick="confirmDelete('{{ s.id_siswa }}', '{{ s.nama }}')">
+                                        <i class="fas fa-trash text-danger"></i>
+                                    </button>
+                                    <form id="delete-form-{{ s.id_siswa }}" action="/delete-siswa/{{ s.id_siswa }}" method="POST" style="display: none;"></form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+    {% for s in siswa %}
+    <!-- Edit Modal -->
+    <div class="modal fade" id="editSiswaModal{{ s.id_siswa }}" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <form action="/edit-siswa/{{ s.id_siswa }}" method="POST">
+                    <div class="modal-header border-0 p-4 pb-0">
+                        <h5 class="modal-title fw-bold">Edit Data Siswa</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Nama Lengkap</label>
+                            <input type="text" name="nama" class="form-control rounded-3" value="{{ s.nama }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">NIS</label>
+                            <input type="text" name="nis" class="form-control rounded-3" value="{{ s.nis }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Kelas</label>
+                            <select name="id_kelas" class="form-select rounded-3" required>
+                                {% for k in kelas_list %}
+                                <option value="{{ k.id_kelas }}" {{ 'selected' if k.id_kelas == s.id_kelas }}>{{ k.nama_kelas }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 p-4 pt-0">
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    <!-- Add Modal -->
+    <div class="modal fade" id="addSiswaModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <form action="/add-siswa" method="POST">
+                    <div class="modal-header border-0 p-4 pb-0">
+                        <h5 class="modal-title fw-bold">Tambah Siswa Baru</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Nama Lengkap</label>
+                            <input type="text" name="nama" class="form-control rounded-3" placeholder="Masukkan nama lengkap" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">NIS</label>
+                            <input type="text" name="nis" class="form-control rounded-3" placeholder="Masukkan NIS" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Kelas</label>
+                            <select name="id_kelas" class="form-select rounded-3" required>
+                                <option value="">Pilih Kelas</option>
+                                {% for k in kelas_list %}
+                                <option value="{{ k.id_kelas }}">{{ k.nama_kelas }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 p-4 pt-0">
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">Tambah Siswa</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.7.0.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+<script>
+    $(document).ready(function() {
+        var table = $('#siswaTable').DataTable({
+            "language": {
+                "search": "Cari Siswa:",
+                "lengthMenu": "_MENU_",
+                "info": "Menampilkan _START_ - _END_ dari _TOTAL_ siswa",
+                "paginate": { "next": "→", "previous": "←" }
+            },
+            "dom": '<"d-flex justify-content-between align-items-center mb-3"lf>rt<"d-flex justify-content-between align-items-center mt-3"ip>'
+        });
+    });
+
+    function confirmDelete(id, name) {
+        Swal.fire({
+            title: 'Hapus Data Siswa?',
+            text: `Hapus data ${name} dari database?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal',
+            customClass: {
+                confirmButton: 'btn-premium btn-premium-primary px-4 me-2',
+                cancelButton: 'btn btn-light px-4'
+            },
+            buttonsStyling: false
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById(`delete-form-${id}`).submit();
+            }
+        });
+    }
+</script>
+{% endblock %}

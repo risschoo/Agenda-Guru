@@ -1,0 +1,719 @@
+{% extends 'base_faris.html' %} {% block title %}Beranda{% endblock %}
+
+{% block content %}
+
+{% if films_faris %}
+<div class="banner-slider">
+    <div class="banner-track" id="bannerTrack">
+        {% for film_faris in films_faris %}
+        <div class="banner-slide">
+            <div class="banner-bg" {% if film_faris['poster_faris'] and
+                (film_faris['poster_faris'].startswith('http://') or film_faris['poster_faris'].startswith('https://'))
+                %} style="background-image: url('{{ film_faris['poster_faris'] }}')" {% else %}
+                style="background: linear-gradient(135deg, #1a1a2e, #cc0000)" {% endif %}></div>
+            <div class="banner-overlay"></div>
+            <div class="banner-content">
+                <div class="banner-poster">
+                    {% if film_faris['poster_faris'] and (film_faris['poster_faris'].startswith('http://') or
+                    film_faris['poster_faris'].startswith('https://')) %}
+                    <img src="{{ film_faris['poster_faris'] }}" alt="{{ film_faris['judul_faris'] }}"
+                        onerror="this.src='https://placehold.co/200x300/1a1a2e/ffffff?text=No+Poster'">
+                    {% else %}
+                    <img src="{{ url_for('static', filename='img/' + (film_faris['poster_faris'] or 'default.jpg')) }}"
+                        alt="{{ film_faris['judul_faris'] }}"
+                        onerror="this.src='https://placehold.co/200x300/1a1a2e/ffffff?text=No+Poster'">
+                    {% endif %}
+                </div>
+                <div class="banner-info">
+                    <span class="banner-genre"><i class="fa-solid fa-masks-theater"></i> {{ film_faris['genre_faris']
+                        }}</span>
+                    <h2 class="banner-title">{{ film_faris['judul_faris'] }}</h2>
+                    <div class="banner-meta">
+                        <span><i class="fa-regular fa-clock"></i> {{ film_faris['durasi_faris'] }} menit</span>
+                        <span class="banner-rating">{{ film_faris['rating_faris'] }}</span>
+                    </div>
+                    <p class="banner-sinopsis">{{ film_faris['sinopsis_faris'][:150] }}{% if
+                        film_faris['sinopsis_faris']|length > 150 %}...{% endif %}</p>
+                    <a href="{{ url_for('detail_film_faris', id_film_faris=film_faris['id_film_faris']) }}"
+                        class="banner-btn">
+                        <i class="fa-solid fa-ticket"></i> Pesan Tiket
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <button class="banner-nav prev" id="btnPrev"><i class="fa-solid fa-chevron-left"></i></button>
+    <button class="banner-nav next" id="btnNext"><i class="fa-solid fa-chevron-right"></i></button>
+    <div class="banner-dots" id="bannerDots">
+        {% for film_faris in films_faris %}
+        <span class="dot {% if loop.first %}active{% endif %}" data-index="{{ loop.index0 }}"></span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div class="search-box">
+    <form method="GET" action="{{ url_for('index_faris') }}" id="filter-form">
+        <!-- Baris 1: search -->
+        <div class="search-inner">
+            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+            <input type="text" name="q_faris" placeholder="Cari judul film..."
+                value="{{ keyword_faris }}" autocomplete="off">
+            <button type="submit">Cari</button>
+            {% if keyword_faris or genre_filter or studio_filter or film_filter %}
+            <a href="{{ url_for('index_faris') }}" class="btn-reset" title="Reset semua filter">
+                <i class="fa-solid fa-xmark"></i>
+            </a>
+            {% endif %}
+        </div>
+        <!-- Baris 2: filter dropdown -->
+        <div class="filter-row">
+            <div class="filter-item">
+                <i class="fa-solid fa-masks-theater"></i>
+                <select name="genre" onchange="document.getElementById('filter-form').submit()">
+                    <option value="">Semua Genre</option>
+                    {% for g in genres_faris %}
+                    <option value="{{ g }}" {% if genre_filter == g %}selected{% endif %}>{{ g }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-item">
+                <i class="fa-solid fa-building"></i>
+                <select name="studio" onchange="document.getElementById('filter-form').submit()">
+                    <option value="">Semua Studio</option>
+                    {% for s in studios_faris %}
+                    <option value="{{ s['id_teater_faris'] }}"
+                        {% if studio_filter|string == s['id_teater_faris']|string %}selected{% endif %}>
+                        {{ s['nama_teater_faris'] }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if film_list_faris %}
+            <div class="filter-item">
+                <i class="fa-solid fa-film"></i>
+                <select name="film" onchange="document.getElementById('filter-form').submit()">
+                    <option value="">Semua Film</option>
+                    {% for f in film_list_faris %}
+                    <option value="{{ f['id_film_faris'] }}"
+                        {% if film_filter|string == f['id_film_faris']|string %}selected{% endif %}>
+                        {{ f['judul_faris'] }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            {% if genre_filter or studio_filter or film_filter %}
+            <div class="filter-aktif">
+                <i class="fa-solid fa-filter"></i>
+                Filter aktif:
+                {% if genre_filter %}<span class="filter-tag">{{ genre_filter }}</span>{% endif %}
+                {% if studio_filter %}
+                    {% for s in studios_faris %}
+                        {% if studio_filter|string == s['id_teater_faris']|string %}
+                        <span class="filter-tag">{{ s['nama_teater_faris'] }}</span>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+                {% if film_filter %}
+                    {% for f in film_list_faris %}
+                        {% if film_filter|string == f['id_film_faris']|string %}
+                        <span class="filter-tag">{{ f['judul_faris'] }}</span>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<style>
+.filter-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 0 4px;
+}
+.filter-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: #ccc;
+    font-size: 0.88em;
+}
+.filter-item i { color: #cc0000; }
+.filter-item select {
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 0.9em;
+    outline: none;
+    cursor: pointer;
+    min-width: 130px;
+}
+.filter-item select option { background: #1a1a2e; color: #fff; }
+.filter-aktif {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82em;
+    color: #aaa;
+    flex-wrap: wrap;
+}
+.filter-aktif i { color: #cc0000; }
+.filter-tag {
+    background: #cc0000;
+    color: #fff;
+    border-radius: 12px;
+    padding: 2px 10px;
+    font-size: 0.85em;
+    font-weight: 600;
+}
+</style>
+
+<div class="section-title">
+    {% if keyword_faris or genre_filter or studio_filter or film_filter %}
+    <h2><i class="fa-solid fa-filter"></i> Hasil Filter
+        <span style="font-size:14px; color:#999; font-weight:normal;">— {{ films_faris|length }} film ditemukan</span>
+    </h2>
+    {% else %}
+    <h2><i class="fa-solid fa-clapperboard"></i> Film Tayang</h2>
+    {% endif %}
+</div>
+
+<div class="film-slider-wrapper">
+    <button class="film-slider-btn prev" id="filmPrev"><i class="fa-solid fa-chevron-left"></i></button>
+    <div class="film-slider">
+        <div class="film-slider-track" id="filmSliderTrack">
+            {% for film_faris in films_faris %}
+            <div class="film-card">
+                <div class="film-poster">
+                    {% if film_faris['poster_faris'] and (film_faris['poster_faris'].startswith('http://') or
+                    film_faris['poster_faris'].startswith('https://')) %}
+                    <img src="{{ film_faris['poster_faris'] }}" alt="{{ film_faris['judul_faris'] }}"
+                        onerror="this.src='https://placehold.co/200x300/1a1a2e/ffffff?text=No+Poster'">
+                    {% else %}
+                    <img src="{{ url_for('static', filename='img/' + (film_faris['poster_faris'] or 'default.jpg')) }}"
+                        alt="{{ film_faris['judul_faris'] }}"
+                        onerror="this.src='https://placehold.co/200x300/1a1a2e/ffffff?text=No+Poster'">
+                    {% endif %}
+                    <div class="film-rating">{{ film_faris['rating_faris'] }}</div>
+                </div>
+                <div class="film-info">
+                    <h3>{{ film_faris['judul_faris'] }}</h3>
+                    <p class="genre"><i class="fa-solid fa-masks-theater"></i> {{ film_faris['genre_faris'] }}</p>
+                    <p class="durasi"><i class="fa-regular fa-clock"></i> {{ film_faris['durasi_faris'] }} menit</p>
+                    <a href="{{ url_for('detail_film_faris', id_film_faris=film_faris['id_film_faris']) }}"
+                        class="btn-pesan">
+                        <i class="fa-solid fa-ticket"></i> Pesan Tiket
+                    </a>
+                </div>
+            </div>
+            {% else %}
+            <div style="text-align:center; padding:50px 20px; color:#aaa; width:100%;">
+                <i class="fa-solid fa-film" style="font-size:50px; margin-bottom:14px; display:block;"></i>
+                {% if keyword_faris %}
+                <p>Film "<strong>{{ keyword_faris }}</strong>" tidak ditemukan.</p>
+                <a href="{{ url_for('index_faris') }}" style="color:#cc0000;">Lihat semua film</a>
+                {% else %}
+                <p>Belum ada film yang sedang tayang.</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    <button class="film-slider-btn next" id="filmNext"><i class="fa-solid fa-chevron-right"></i></button>
+</div>
+<div class="film-slider-dots" id="filmSliderDots">
+    {% for film_faris in films_faris %}
+    <span class="film-dot {% if loop.first %}active{% endif %}" data-index="{{ loop.index0 }}"></span>
+    {% endfor %}
+</div>
+
+<script>
+// ==================== BANNER SLIDER (SIMPLE LOOP) ====================
+var track = document.getElementById('bannerTrack');
+var slides = document.querySelectorAll('.banner-slide');
+var dots = document.querySelectorAll('.dot');
+var btnPrev = document.getElementById('btnPrev');
+var btnNext = document.getElementById('btnNext');
+var totalSlides = slides.length;
+var currentIndex = 0;
+var autoPlayInterval;
+var isAnimating = false;
+
+// Fungsi utama untuk ganti slide
+function goToSlide(index, animate = true) {
+    if (isAnimating) return;
+    if (index < 0) index = totalSlides - 1;
+    if (index >= totalSlides) index = 0;
+    
+    isAnimating = true;
+    currentIndex = index;
+    
+    if (animate) {
+        track.style.transition = 'transform 0.5s ease-out';
+    } else {
+        track.style.transition = 'none';
+    }
+    
+    track.style.transform = 'translateX(-' + (currentIndex * 100) + '%)';
+    
+    // Update dots
+    for (var i = 0; i < dots.length; i++) {
+        if (i === currentIndex) {
+            dots[i].classList.add('active');
+        } else {
+            dots[i].classList.remove('active');
+        }
+    }
+    
+    setTimeout(function() {
+        isAnimating = false;
+    }, 500);
+}
+
+// Next slide
+function nextSlide() {
+    if (isAnimating) return;
+    goToSlide(currentIndex + 1, true);
+}
+
+// Prev slide  
+function prevSlide() {
+    if (isAnimating) return;
+    goToSlide(currentIndex - 1, true);
+}
+
+// Auto play
+function startAutoPlay() {
+    if (autoPlayInterval) clearInterval(autoPlayInterval);
+    autoPlayInterval = setInterval(function() {
+        nextSlide();
+    }, 5000);
+}
+
+function stopAutoPlay() {
+    if (autoPlayInterval) {
+        clearInterval(autoPlayInterval);
+        autoPlayInterval = null;
+    }
+}
+
+// Event listeners (hanya jika elemen ada)
+if (btnNext) {
+    btnNext.addEventListener('click', function() {
+        stopAutoPlay();
+        nextSlide();
+        startAutoPlay();
+    });
+}
+
+if (btnPrev) {
+    btnPrev.addEventListener('click', function() {
+        stopAutoPlay();
+        prevSlide();
+        startAutoPlay();
+    });
+}
+
+for (var i = 0; i < dots.length; i++) {
+    (function(idx) {
+        dots[idx].addEventListener('click', function() {
+            stopAutoPlay();
+            goToSlide(idx, true);
+            startAutoPlay();
+        });
+    })(i);
+}
+
+// Touch swipe untuk mobile
+var touchStart = 0;
+track.addEventListener('touchstart', function(e) {
+    touchStart = e.changedTouches[0].screenX;
+    stopAutoPlay();
+});
+
+track.addEventListener('touchend', function(e) {
+    var touchEnd = e.changedTouches[0].screenX;
+    if (touchEnd < touchStart - 50) {
+        nextSlide();
+    }
+    if (touchEnd > touchStart + 50) {
+        prevSlide();
+    }
+    startAutoPlay();
+});
+
+// Hover pause
+var bannerSlider = document.querySelector('.banner-slider');
+if (bannerSlider) {
+    bannerSlider.addEventListener('mouseenter', stopAutoPlay);
+    bannerSlider.addEventListener('mouseleave', startAutoPlay);
+}
+
+// Mulai slider
+if (totalSlides > 0) {
+    goToSlide(0, false);
+    startAutoPlay();
+}
+
+// ==================== FILM SLIDER (INFINITE LOOP) ====================
+(function() {
+    var slider = document.querySelector('.film-slider');
+    var track = document.getElementById('filmSliderTrack');
+    if (!track || !slider) return;
+
+    var originalCards = Array.from(track.querySelectorAll('.film-card'));
+    var total = originalCards.length;
+    if (total === 0) return;
+
+    var filmDots = document.querySelectorAll('.film-dot');
+    var filmBtnPrev = document.getElementById('filmPrev');
+    var filmBtnNext = document.getElementById('filmNext');
+    var filmAutoPlay;
+    var isAnimating = false;
+    var currentPage = 0;
+
+    function getPerView() {
+        var w = window.innerWidth;
+        if (w <= 600) return 1;
+        if (w <= 900) return 2;
+        if (w <= 1200) return 3;
+        return 4;
+    }
+
+    function getTotalPages() {
+        return Math.ceil(total / getPerView());
+    }
+
+    // Bangun clone: duplikat semua card di depan dan belakang
+    function buildClones() {
+        // Hapus clone lama jika ada
+        track.querySelectorAll('.film-card-clone').forEach(function(el) { el.remove(); });
+
+        // Clone semua card, taruh di belakang
+        originalCards.forEach(function(card) {
+            var clone = card.cloneNode(true);
+            clone.classList.add('film-card-clone');
+            track.appendChild(clone);
+        });
+
+        // Clone semua card, taruh di depan
+        originalCards.slice().reverse().forEach(function(card) {
+            var clone = card.cloneNode(true);
+            clone.classList.add('film-card-clone');
+            track.insertBefore(clone, track.firstChild);
+        });
+    }
+
+    // Hitung offset pixel ke halaman tertentu (dalam set original)
+    function getOffset(pageIndex) {
+        var perView = getPerView();
+        var cardIndex = pageIndex * perView;
+        if (cardIndex >= total) cardIndex = total - 1;
+        // Card original dimulai setelah total clone di depan
+        var allCards = track.querySelectorAll('.film-card, .film-card-clone');
+        var offset = allCards[total + cardIndex].offsetLeft;
+        return offset;
+    }
+
+    // Pindah ke halaman (dengan animasi opsional)
+    function goTo(pageIndex, animate) {
+        var perView = getPerView();
+        var totalPages = getTotalPages();
+
+        currentPage = ((pageIndex % totalPages) + totalPages) % totalPages;
+
+        var allCards = Array.from(track.querySelectorAll('.film-card, .film-card-clone'));
+        var targetCardIndex = total + currentPage * perView;
+        var offset = allCards[targetCardIndex].offsetLeft;
+
+        track.style.transition = animate ? 'transform 0.5s cubic-bezier(0.4,0,0.2,1)' : 'none';
+        track.style.transform = 'translateX(-' + offset + 'px)';
+
+        // Update dots
+        for (var i = 0; i < filmDots.length; i++) {
+            filmDots[i].classList.toggle('active', i === currentPage);
+        }
+
+        isAnimating = animate;
+        if (animate) {
+            setTimeout(function() { isAnimating = false; }, 520);
+        }
+    }
+
+    // Setelah slide ke clone, langsung jump tanpa animasi ke original
+    function handleCloneJump() {
+        track.addEventListener('transitionend', function() {
+            var totalPages = getTotalPages();
+            // Jika sedang di clone depan atau belakang, jump ke original tanpa animasi
+            if (currentPage === 0 || currentPage === totalPages - 1) {
+                // Sudah di original, tidak perlu jump
+            }
+            isAnimating = false;
+        });
+    }
+
+    function next() {
+        if (isAnimating) return;
+        isAnimating = true;
+        var perView = getPerView();
+        var totalPages = getTotalPages();
+        var nextPage = currentPage + 1;
+
+        if (nextPage >= totalPages) {
+            // Slide ke clone set berikutnya dulu
+            var allCards = Array.from(track.querySelectorAll('.film-card, .film-card-clone'));
+            var cloneCardIndex = total * 2 + currentPage * perView; // clone di belakang
+            // Sebenarnya clone belakang dimulai di index total*2 dari awal allCards
+            // allCards: [clone depan (total)][original (total)][clone belakang (total)]
+            var cloneOffset = allCards[total * 2].offsetLeft;
+            track.style.transition = 'transform 0.5s cubic-bezier(0.4,0,0.2,1)';
+            track.style.transform = 'translateX(-' + cloneOffset + 'px)';
+            setTimeout(function() {
+                currentPage = 0;
+                goTo(0, false);
+                isAnimating = false;
+            }, 520);
+        } else {
+            goTo(nextPage, true);
+        }
+    }
+
+    function prev() {
+        if (isAnimating) return;
+        isAnimating = true;
+        var perView = getPerView();
+        var totalPages = getTotalPages();
+        var prevPage = currentPage - 1;
+
+        if (prevPage < 0) {
+            // Slide ke clone set depan dulu
+            var allCards = Array.from(track.querySelectorAll('.film-card, .film-card-clone'));
+            // Clone depan: index 0 sampai total-1
+            // Halaman terakhir dari clone depan
+            var lastPage = totalPages - 1;
+            var cloneCardIndex = lastPage * perView;
+            var cloneOffset = allCards[cloneCardIndex].offsetLeft;
+            track.style.transition = 'transform 0.5s cubic-bezier(0.4,0,0.2,1)';
+            track.style.transform = 'translateX(-' + cloneOffset + 'px)';
+            setTimeout(function() {
+                currentPage = totalPages - 1;
+                goTo(totalPages - 1, false);
+                isAnimating = false;
+            }, 520);
+        } else {
+            goTo(prevPage, true);
+        }
+    }
+
+    function startAutoPlay() {
+        if (filmAutoPlay) clearInterval(filmAutoPlay);
+        filmAutoPlay = setInterval(function() { next(); }, 5000);
+    }
+    function stopAutoPlay() {
+        if (filmAutoPlay) { clearInterval(filmAutoPlay); filmAutoPlay = null; }
+    }
+
+    // Event listeners
+    if (filmBtnNext) filmBtnNext.addEventListener('click', function() { stopAutoPlay(); next(); startAutoPlay(); });
+    if (filmBtnPrev) filmBtnPrev.addEventListener('click', function() { stopAutoPlay(); prev(); startAutoPlay(); });
+
+    for (var i = 0; i < filmDots.length; i++) {
+        (function(idx) {
+            filmDots[idx].addEventListener('click', function() {
+                if (isAnimating) return;
+                stopAutoPlay(); goTo(idx, true); startAutoPlay();
+            });
+        })(i);
+    }
+
+    var filmWrapper = document.querySelector('.film-slider-wrapper');
+    if (filmWrapper) {
+        filmWrapper.addEventListener('mouseenter', stopAutoPlay);
+        filmWrapper.addEventListener('mouseleave', startAutoPlay);
+    }
+
+    // Touch swipe
+    var touchStart = 0;
+    track.addEventListener('touchstart', function(e) { touchStart = e.changedTouches[0].screenX; stopAutoPlay(); }, {passive:true});
+    track.addEventListener('touchend', function(e) {
+        var touchEnd = e.changedTouches[0].screenX;
+        if (touchEnd < touchStart - 50) next();
+        if (touchEnd > touchStart + 50) prev();
+        startAutoPlay();
+    }, {passive:true});
+
+    // Resize: rebuild
+    var resizeTimer;
+    window.addEventListener('resize', function() {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function() {
+            buildClones();
+            goTo(currentPage, false);
+        }, 200);
+    });
+
+// Init
+    buildClones();
+    setTimeout(function() {
+        goTo(0, false);
+        startAutoPlay();
+    }, 50);
+})();
+</script>
+
+{% if coming_soon_films %}
+<!-- ==================== COMING SOON SECTION ==================== -->
+<style>
+.coming-soon-section { margin-top: 40px; }
+.coming-soon-section .section-title h2 { color: #f0a500; }
+.cs-card {
+    background: linear-gradient(145deg, #1a1a2e, #16213e);
+    border: 1px solid rgba(240,165,0,0.25);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+    position: relative;
+}
+.cs-card:hover { transform: translateY(-4px); box-shadow: 0 8px 28px rgba(240,165,0,0.18); }
+.cs-poster { position: relative; aspect-ratio: 2/3; overflow: hidden; }
+.cs-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cs-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.85) 100%);
+}
+.cs-badge {
+    position: absolute; top: 10px; left: 10px;
+    background: linear-gradient(135deg, #f0a500, #e67e00);
+    color: #fff; font-size: 0.72em; font-weight: 700;
+    padding: 4px 10px; border-radius: 20px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    display: flex; align-items: center; gap: 5px;
+}
+.cs-date-label {
+    position: absolute; bottom: 10px; left: 0; right: 0;
+    text-align: center; color: #f0a500;
+    font-size: 0.78em; font-weight: 600;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+.cs-info { padding: 12px; }
+.cs-info h3 { font-size: 0.92em; font-weight: 700; color: #fff; margin: 0 0 4px; line-height: 1.3; }
+.cs-info .cs-genre { font-size: 0.78em; color: #aaa; display: flex; align-items: center; gap: 5px; }
+.cs-info .cs-genre i { color: #f0a500; }
+.cs-info .cs-meta { font-size: 0.76em; color: #888; margin-top: 4px; display: flex; align-items: center; gap: 5px; }
+.coming-soon-slider-wrapper { position: relative; padding: 0 24px; }
+.coming-soon-track-outer { overflow: hidden; }
+.coming-soon-track {
+    display: flex;
+    gap: 20px;
+    transition: transform 0.5s cubic-bezier(0.4,0,0.2,1);
+}
+.coming-soon-track .cs-card {
+    flex: 0 0 calc(25% - 15px);
+    min-width: 160px;
+}
+@media (max-width: 1200px) { .coming-soon-track .cs-card { flex: 0 0 calc(33.33% - 14px); } }
+@media (max-width: 900px)  { .coming-soon-track .cs-card { flex: 0 0 calc(50% - 10px); } }
+@media (max-width: 600px)  { .coming-soon-track .cs-card { flex: 0 0 calc(100%); } }
+.cs-slider-btn {
+    position: absolute; top: 40%; transform: translateY(-50%);
+    background: rgba(240,165,0,0.9); color: #fff; border: none;
+    width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+    font-size: 14px; z-index: 10; display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+}
+.cs-slider-btn:hover { background: #f0a500; }
+.cs-slider-btn.prev { left: -4px; }
+.cs-slider-btn.next { right: -4px; }
+</style>
+
+<div class="coming-soon-section">
+    <div class="section-title">
+        <h2 style="color:#f0a500;"><i class="fa-regular fa-clock"></i> Segera Tayang
+            <span style="font-size:14px; color:#c8860a; font-weight:normal; margin-left:8px;">{{ coming_soon_films|length }} film</span>
+        </h2>
+    </div>
+
+    <div class="coming-soon-slider-wrapper">
+        <button class="cs-slider-btn prev" id="csPrev"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="coming-soon-track-outer">
+            <div class="coming-soon-track" id="csTrack">
+                {% for film in coming_soon_films %}
+                <div class="cs-card">
+                    <div class="cs-poster">
+                        {% if film['poster_faris'] and (film['poster_faris'].startswith('http://') or film['poster_faris'].startswith('https://')) %}
+                        <img src="{{ film['poster_faris'] }}" alt="{{ film['judul_faris'] }}"
+                            onerror="this.src='https://placehold.co/200x300/1a1a2e/f0a500?text=Coming+Soon'">
+                        {% else %}
+                        <img src="{{ url_for('static', filename='img/' + (film['poster_faris'] or 'default.jpg')) }}"
+                            alt="{{ film['judul_faris'] }}"
+                            onerror="this.src='https://placehold.co/200x300/1a1a2e/f0a500?text=Coming+Soon'">
+                        {% endif %}
+                        <div class="cs-overlay"></div>
+                        <div class="cs-badge"><i class="fa-regular fa-clock"></i> Segera</div>
+                        {% if film['tanggal_rilis_faris'] %}
+                        <div class="cs-date-label">
+                            <i class="fa-regular fa-calendar"></i>
+                            {{ film['tanggal_rilis_faris'].strftime('%d %b %Y') }}
+                        </div>
+                        {% else %}
+                        <div class="cs-date-label"><i class="fa-regular fa-calendar"></i> Segera Tayang</div>
+                        {% endif %}
+                    </div>
+                    <div class="cs-info">
+                        <h3>{{ film['judul_faris'] }}</h3>
+                        <p class="cs-genre"><i class="fa-solid fa-masks-theater"></i> {{ film['genre_faris'] or 'Film' }}</p>
+                        <p class="cs-meta"><i class="fa-regular fa-clock"></i> {{ film['durasi_faris'] }} menit</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <button class="cs-slider-btn next" id="csNext"><i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+</div>
+
+<script>
+(function() {
+    var track = document.getElementById('csTrack');
+    var btnPrev = document.getElementById('csPrev');
+    var btnNext = document.getElementById('csNext');
+    if (!track) return;
+    var cards = Array.from(track.querySelectorAll('.cs-card'));
+    var total = cards.length;
+    var currentOffset = 0;
+    function getPerView() {
+        var w = window.innerWidth;
+        if (w <= 600) return 1;
+        if (w <= 900) return 2;
+        if (w <= 1200) return 3;
+        return 4;
+    }
+    function getCardWidth() {
+        if (!cards[0]) return 0;
+        return cards[0].offsetWidth + 20;
+    }
+    function maxOffset() { return Math.max(0, total - getPerView()); }
+    function goTo(offset) {
+        currentOffset = Math.max(0, Math.min(offset, maxOffset()));
+        track.style.transform = 'translateX(-' + (currentOffset * getCardWidth()) + 'px)';
+    }
+    if (btnNext) btnNext.addEventListener('click', function() { goTo(currentOffset + 1); });
+    if (btnPrev) btnPrev.addEventListener('click', function() { goTo(currentOffset - 1); });
+    window.addEventListener('resize', function() { goTo(currentOffset); });
+    goTo(0);
+})();
+</script>
+{% endif %}
+
+{% endblock %}

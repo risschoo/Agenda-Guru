@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Tambah Admin - Agenda Guru{% endblock %}
+{% block page_title %}Tambah Administrator{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center fade-in">
+    <div class="col-md-8">
+        <div class="card-premium">
+            <div class="card-header-premium">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="bg-primary bg-opacity-10 text-primary p-2 rounded">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <h5 class="m-0 fw-bold">Pilih Metode Penambahan</h5>
+                </div>
+                <a href="/data-admin" class="btn btn-light btn-sm rounded-pill px-3">
+                    <i class="fas fa-arrow-left me-1"></i> Kembali
+                </a>
+            </div>
+            <div class="card-body-premium p-4">
+                <ul class="nav nav-pills nav-justified mb-4 p-1 bg-light rounded-pill" id="adminTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active rounded-pill py-2" id="new-admin-tab" data-bs-toggle="pill" data-bs-target="#new-admin" type="button" role="tab">
+                            <i class="fas fa-plus-circle me-2"></i>Admin Baru
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link rounded-pill py-2" id="promote-guru-tab" data-bs-toggle="pill" data-bs-target="#promote-guru" type="button" role="tab">
+                            <i class="fas fa-user-tag me-2"></i>Dari Guru Aktif
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content" id="adminTabsContent">
+                    <!-- Tab Admin Baru -->
+                    <div class="tab-pane fade show active" id="new-admin" role="tabpanel">
+                        <form method="POST" action="/add-admin" class="row g-3">
+                            <input type="hidden" name="action" value="new">
+                            <div class="col-md-12">
+                                <label class="form-label fw-bold">Nama Lengkap</label>
+                                <input type="text" class="form-control rounded-3" name="nama" id="nama_admin" placeholder="Contoh: Budi Santoso, S.Pd" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">NIP</label>
+                                <input type="text" class="form-control rounded-3" name="nip" placeholder="Masukkan NIP" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Username</label>
+                                <input type="text" class="form-control rounded-3" name="username" placeholder="Untuk login" required>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label fw-bold d-flex justify-content-between">
+                                    Password
+                                    <small class="text-primary" style="cursor: pointer;" onclick="generatePassword()">
+                                        <i class="fas fa-magic me-1"></i>Auto Password
+                                    </small>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control rounded-3 rounded-end-0" name="password" id="password" required>
+                                    <button class="btn btn-outline-secondary rounded-start-0 rounded-3" type="button" onclick="togglePassword()">
+                                        <i class="fas fa-eye" id="toggleIcon"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-12 mt-4">
+                                <button type="submit" class="btn-premium btn-premium-primary w-100 py-3">
+                                    <i class="fas fa-save me-2"></i>Simpan Admin Baru
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Tab Promosi Guru -->
+                    <div class="tab-pane fade" id="promote-guru" role="tabpanel">
+                        <form method="POST" action="/add-admin">
+                            <input type="hidden" name="action" value="promote">
+                            <div class="mb-4">
+                                <label class="form-label fw-bold mb-3">Pilih Guru yang akan dijadikan Admin</label>
+                                <div class="list-group list-group-flush rounded-3 border">
+                                    {% if guru_list %}
+                                        {% for guru in guru_list %}
+                                        <label class="list-group-item d-flex align-items-center gap-3 py-3">
+                                            <input class="form-check-input flex-shrink-0" type="radio" name="id_guru" value="{{ guru.id_guru }}" required>
+                                            <div class="d-flex align-items-center gap-3">
+                                                <img src="https://ui-avatars.com/api/?name={{ guru.nama }}&background=f1f5f9&color=6366f1" alt="Avatar" class="rounded-circle" width="35">
+                                                <div>
+                                                    <div class="fw-bold">{{ guru.nama }}</div>
+                                                    <div class="small text-muted">NIP: {{ guru.nip }}</div>
+                                                </div>
+                                            </div>
+                                        </label>
+                                        {% endfor %}
+                                    {% else %}
+                                        <div class="p-4 text-center text-muted">
+                                            <i class="fas fa-info-circle mb-2 d-block fa-2x"></i>
+                                            Tidak ada guru aktif yang bisa dipromosikan.
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% if guru_list %}
+                            <button type="submit" class="btn-premium btn-premium-primary w-100 py-3">
+                                <i class="fas fa-user-shield me-2"></i>Jadikan Administrator
+                            </button>
+                            {% endif %}
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function togglePassword() {
+        const passInput = document.getElementById('password');
+        const toggleIcon = document.getElementById('toggleIcon');
+        if (passInput.type === 'password') {
+            passInput.type = 'text';
+            toggleIcon.classList.replace('fa-eye', 'fa-eye-slash');
+        } else {
+            passInput.type = 'password';
+            toggleIcon.classList.replace('fa-eye-slash', 'fa-eye');
+        }
+    }
+
+    function generatePassword() {
+        const nama = document.getElementById('nama_admin').value;
+        if (!nama) {
+            Swal.fire({
+                title: 'Nama Kosong!',
+                text: 'Silakan isi nama terlebih dahulu',
+                icon: 'warning',
+                confirmButtonColor: '#6366f1'
+            });
+            return;
+        }
+        const firstWord = nama.trim().split(' ')[0];
+        const autoPass = firstWord + "123";
+        const passInput = document.getElementById('password');
+        passInput.value = autoPass;
+        
+        // Show password so user can see it
+        passInput.type = 'text';
+        document.getElementById('toggleIcon').classList.replace('fa-eye', 'fa-eye-slash');
+    }
+</script>
+{% endblock %}
